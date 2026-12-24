@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#1f1e1c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Doc Camera">
+  <meta name="description" content="Doc Camera — a calm, minimalist document camera for phones and tablets. Capture, flatten, enhance, and save JPGs straight to your photos.">
+  <title>Doc Camera</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./imaging.js"></script>
+  <script defer src="./vendor/ort.wasm.min.js"></script>
+  <script defer src="./ai-detector.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main id="app" data-stage="camera">
+    <header class="topbar">
+      <div class="meta-line" dir="ltr"><span id="version"></span><span class="byline"> by TaiOne</span></div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <!-- Stage 1: Live Camera Viewfinder -->
+    <section class="stage stage-camera" aria-label="Camera viewfinder">
+      <div class="viewport-wrap" id="dropZone">
+        <video id="viewfinder" playsinline autoplay muted></video>
+        <svg class="frame-guides" viewBox="0 0 100 133" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M12 18 L12 10 L20 10 M80 10 L88 10 L88 18 M88 115 L88 123 L80 123 M20 123 L12 123 L12 115" />
+        </svg>
+        <div class="shutter-flash" id="shutterFlash" aria-hidden="true"></div>
+        <div class="camera-fallback" id="cameraFallback" hidden>
+          <p id="cameraFallbackMsg" data-text="cameraFallback"></p>
+          <button id="fallbackPickBtn" class="primary-pill" type="button" data-text="choosePhoto">Choose photo or camera</button>
+          <button id="retryCameraBtn" class="ghost-btn" type="button" data-text="retryCamera">Retry camera</button>
+        </div>
+      </div>
+      <div class="dock camera-dock">
+        <button id="pickFileBtn" class="dock-side-btn" type="button" aria-label="Photos or system camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="M5 17l4.5-4.5 3.5 3.5 2.5-2.5L19 17"/></svg>
+        </button>
+        <button id="shutterBtn" class="shutter-btn" type="button" aria-label="Take photo">
+          <span class="shutter-core"></span>
+        </button>
+        <button id="torchBtn" class="dock-side-btn" type="button" aria-label="Flashlight" aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 9-12h-6l0-8z"/></svg>
+        </button>
+        <span class="dock-spacer" id="torchSpacer" aria-hidden="true"></span>
+      </div>
+    </section>
+
+    <!-- Stage 2: 4-Corner & Optional 4-Edge Curve Adjustment -->
+    <section class="stage stage-crop" aria-label="Adjust document edges" hidden>
+      <div class="canvas-stage" id="cropStage">
+        <canvas id="cropCanvas"></canvas>
+        <canvas id="loupeCanvas" class="loupe" width="160" height="160" hidden aria-hidden="true"></canvas>
+      </div>
+      <div class="controls-panel crop-panel">
+        <div class="tool-row">
+          <button id="retakeFromCrop" class="tool-btn" type="button">
+            <span class="btn-icon" aria-hidden="true">↺</span><span data-text="retake">Retake</span>
+          </button>
+          <button id="curveToggle" class="tool-btn" type="button" aria-pressed="false">
+            <span class="btn-icon" aria-hidden="true">⌒</span><span data-text="curveFix">Curve fix</span>
+          </button>
+          <button id="rotateCrop" class="tool-btn" type="button">
+            <span class="btn-icon" aria-hidden="true">↻</span><span data-text="rotate90">Rotate 90°</span>
+          </button>
+        </div>
+        <button id="confirmCrop" class="primary-pill full-pill" type="button" data-text="flattenConfirm">Flatten</button>
+      </div>
+    </section>
+
+    <!-- Stage 3: Filter, Brightness & Save to Photos -->
+    <section class="stage stage-review" aria-label="Enhance and save" hidden>
+      <div class="canvas-stage review-stage">
+        <canvas id="reviewCanvas"></canvas>
+        <div id="saveToast" class="toast" role="status" aria-live="polite" hidden></div>
+      </div>
+      <div class="controls-panel review-panel">
+        <div class="mode-group" role="radiogroup" aria-label="Document effect">
+          <button class="mode-btn" type="button" role="radio" data-mode="original" aria-checked="false" data-text="modeOriginal">Original</button>
+          <button class="mode-btn" type="button" role="radio" data-mode="clear" aria-checked="true" data-text="modeClear">Clear doc</button>
+          <button class="mode-btn" type="button" role="radio" data-mode="bw" aria-checked="false" data-text="modeBw">B&amp;W</button>
+        </div>
+        <div class="slider-row">
+          <label for="brightness" data-text="brightness">Brightness</label>
+          <input id="brightness" type="range" min="-50" max="50" step="1" value="0">
+          <button id="brightnessReset" class="slider-val" type="button" dir="ltr" title="Reset brightness">0</button>
+        </div>
+        <div class="action-row">
+          <button id="backToCrop" class="side-action" type="button">
+            <span aria-hidden="true">←</span> <span data-text="adjustEdges">Edges</span>
+          </button>
+          <button id="saveBtn" class="primary-pill save-pill" type="button" data-text="saveToPhotos">Save to Photos</button>
+          <button id="retakeFromReview" class="side-action" type="button">
+            <span aria-hidden="true">↺</span> <span data-text="retake">Retake</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <input id="fileInput" type="file" accept="image/*" hidden>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide"><span id="guideAppName" data-text="appTitle">Doc Camera</span> · <span data-text="help">Help</span></h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <label class="lang-row">
+      <span data-text="language">Language</span>
+      <select id="language" aria-label="Language"></select>
+    </label>
+
+    <div class="guide-sections">
+      <p><strong data-text="guideCaptureTitle">Capture or pick.</strong> <span data-text="guideCaptureBody"></span></p>
+      <p><strong data-text="guideCropTitle">Confirm four corners.</strong> <span data-text="guideCropBody"></span></p>
+      <p><strong data-text="guideSaveTitle">Enhance and save JPG.</strong> <span data-text="guideSaveBody"></span></p>
+    </div>
+
+    <!-- web:launch -->
+    <details id="launch">
+      <summary data-text="launchTitle">Home Screen &amp; Voice Shortcuts</summary>
+      <div id="appleLaunch">
+        <h3>iPhone / iPad</h3>
+        <p data-text="installApple"></p>
+        <h4 data-text="siriTitle">Siri Voice Shortcut</h4>
+        <p id="siriIntro"></p>
+        <ol id="siriSteps">
+          <li>
+            <strong data-text="siriStep1Title"></strong>
+            <span id="siriStep1Body"></span>
+            <div class="shortcut-box">
+              <code id="siriTargetUrl" dir="ltr">webapp://peterkuo.github.io/doc-cam/</code>
+              <button id="copySiriUrl" class="inline-btn" type="button" data-text="copyUrl">Copy URL</button>
+              <span id="siriCopyStatus" role="status" hidden></span>
+            </div>
+          </li>
+          <li>
+            <strong data-text="siriStep2Title"></strong>
+            <span id="siriStep2Body"></span>
+          </li>
+          <li>
+            <strong data-text="siriStep3Title"></strong>
+            <span id="siriStep3Body"></span>
+          </li>
+        </ol>
+        <p class="note-soft" data-text="siriWarning"></p>
+      </div>
+      <div id="androidLaunch">
+        <h3>Android</h3>
+        <button id="installApp" class="inline-btn" type="button" data-text="installApp" hidden>Install app</button>
+        <p data-text="installAndroid"></p>
+        <p id="geminiHint"></p>
+      </div>
+    </details>
+    <!-- /web:launch -->
+
+    <!-- web:install -->
+    <div class="install-group">
+      <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+      <p data-text="browserUpdates"></p>
+      <span id="updateStatus" role="status"></span>
+      <a id="offline" href="./offline.html" download="doc-cam.html">
+        <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+      </a>
+      <p data-text="downloadHelp"></p>
+      <details id="versions">
+        <summary data-text="pastTitle">Version history</summary>
+        <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+        <p data-text="pastHint"></p>
+        <p id="versionNotice" role="status" hidden></p>
+        <ul id="pastVersions"></ul>
+        <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+      </details>
+    </div>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">View other apps by TaiOne ↗</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>
