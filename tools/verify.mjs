@@ -363,3 +363,46 @@ test('document imaging engine detects paper, warps flat and curved quads, enhanc
   assert.ok(ascii.includes('DocCam'));
   assert.match(imaging.formatDocFilename(), /^doc-\d{8}-\d{6}\.jpg$/);
 });
+
+test('R2 spec: no duplicate ids, zero CDN drift, Open Graph, R053 share, reduced motion, tap targets & recovery', () => {
+  const page = read('index.html');
+  const css = read('style.css');
+  const app = read('app.js');
+
+  // Unique HTML IDs
+  const ids = [...page.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(ids.length, new Set(ids).size, 'Duplicate id found in index.html');
+
+  // Zero external runtime CDN dependencies
+  for (const file of ['index.html', 'style.css', 'app.js', 'imaging.js', 'ai-detector.js']) {
+    const content = read(file);
+    assert.doesNotMatch(content, /(?:fonts\.googleapis|fonts\.gstatic|cdn\.jsdelivr|unpkg\.com|cdnjs\.cloudflare|esm\.sh)/i, file);
+  }
+
+  // Open Graph metadata
+  assert.match(page, /<meta\s+property="og:type"\s+content="website"/);
+  assert.match(page, /<meta\s+property="og:title"\s+content="[^"]+"/);
+  assert.match(page, /<meta\s+property="og:description"\s+content="[^"]+"/);
+
+  // R053 share button placed inside Help dialog top
+  assert.match(page, /<dialog\b[^>]*aria-labelledby="guide"[\s\S]*?id="shareBtn"[\s\S]*?class="lang-row"/);
+
+  // Shared design tokens, >=44px tap targets, focus-visible and prefers-reduced-motion
+  for (const token of ['--bg:', '--surface:', '--ink:', '--accent:', '--line:', '--radius:', '--tap-min: 44px']) {
+    assert.ok(css.includes(token), 'Missing token ' + token);
+  }
+  assert.match(css, /:focus-visible\s*\{/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+
+  // Versioned safe storage & global error escape hatch (and no bare storage clear)
+  assert.match(app, /schemaVersion/);
+  assert.match(app, /addEventListener\('error'/);
+  assert.match(app, /addEventListener\('unhandledrejection'/);
+  assert.doesNotMatch(app, /localStorage\.clear\s*\(/);
+  assert.match(page, /id="errorBanner"[^>]*hidden/);
+  assert.match(page, /id="errorResetBtn"/);
+  assert.match(page, /id="errorReloadBtn"/);
+  assert.match(page, /id="appToast"[^>]*hidden/);
+  assert.match(page, /id="dialogToast"[^>]*hidden/);
+  assert.doesNotMatch(app, /saveToast/);
+});

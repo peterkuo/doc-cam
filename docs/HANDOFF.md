@@ -13,12 +13,14 @@
 - 專案例外：深色暖炭黑機身（`#1f1e1c`）減少拍紙干擾；語言選單置於「?」內；Siri 捷徑於 Windows 尚未有 macOS 簽署環境，依 R038 首版先提供 18 語系 3 步手動教學與 `webapp://` 網址複製，不交付未簽署檔。
 
 ## 檔案分工、資料保存、版本與快取機制
-- `index.html` / `style.css`：三階段介面、安全區留白、直橫向／平板自適應與 `?` 說明對話框。
+- `index.html` / `style.css`：三階段介面、共用 Design Tokens（`--radius`、`--tap-min: 44px`）、安全區留白、直橫向／平板自適應、`prefers-reduced-motion`、Open Graph、`?` 說明對話框（頂部含 R053 分享按鈕）、非擠動 Toast 浮層（`#appToast` / `#dialogToast`）與全域錯誤逃生提示（`#errorBanner`）。
 - `imaging.js`：純 JS 影像引擎（四角偵測、3×3 透視變換、四邊二次貝茲 Coons 網格展平、局部背景估計去陰影、JPEG EXIF 寫入）。
-- `app.js`：鏡頭管理、拖放匯入、四角與四邊曲線拖曳、放大鏡繪製、效果即時預覽與分享／下載存檔。
-- `locales.js`：完整 18 語系翻譯與自動偵測回退。
+- `app.js`：鏡頭管理（含離頁防漏串流）、拖放匯入、四角與四邊曲線拖曳、放大鏡繪製、效果即時預覽、分享／下載存檔、R053 分享按鈕、統一 1.8s Toast、快捷鍵 `?` / `Esc`、`schemaVersion: 1` 安全儲存包裝與全域 `error`/`unhandledrejection` 逃生出口。
+- `locales.js`：完整 18 語系翻譯（76 鍵／語系）與自動偵測回退。
 - `site.js` / `sw.js` / `download.js` / `versions.js` / `version.js`：共用更新隔離（R037）、手動更新、離線單檔下載、歷史版本與 GoatCounter 線上計數。
-- `localStorage` 僅保存 `doc-cam.language` 與 `doc-cam.filterMode`。
+- `localStorage` 保存 `doc-cam.settings`（`schemaVersion: 1` JSON）並相容寫入 `doc-cam.language` 與 `doc-cam.filterMode`；所有讀寫均包 `try/catch`，遇損毀 JSON 安全回退。
+- `history/`：已封存 `v001`（`history/v001.html` + `history/index.json`）。
+- `.github/workflows/verify.yml` + `tools/smoke.mjs`：GitHub Actions 自動靜態驗證、Playwright 雙視窗煙霧測試與 Pages 線上健檢。
 
 ## 單檔離線版產生與驗收、授權和素材來源
 - 由 `node tools/offline.mjs` 產生 `offline.html`（移除線上更新與啟動區、保留完整 MIT 授權與 R042 `by TaiOne`／公開清單連結）。
@@ -26,10 +28,10 @@
 
 ## 本次更新的通用偏好與範本同步狀態
 - 2026-12-24 依據 `webapp-kit` 最新五份規範建立基準（保留 `.webapp-kit` 與 `docs/WEBAPP-RULES.md`），首版即含 R034、R035、R037、R042。
+- 2026-12-25 升級至 `webapp-kit` `d6540e5` 規範（`v002`）：補齊四層 `docs/KNOWLEDGE.md`、R053 分享按鈕（置於 `?` 頂端）、Open Graph meta、`schemaVersion: 1` 安全儲存包裝、全域錯誤逃生出口、`--radius`/`--tap-min: 44px` 全域觸控目標 ≥ 44px、`prefers-reduced-motion`、統一 1.8s 非擠動 Toast、`?` 快捷鍵、獨立 `tools/smoke.mjs` 與 `.github/workflows/verify.yml`，並封存 `v001`。
 
 ## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
-- Local 測試清單：已登記 `doc-cam` 並刷新。
-- GitHub 公開目錄：尚未提交與發布（待使用者確認「要不要 git & gh？」）。
+- Local 測試清單與 GitHub 公開目錄：本次依協調流程**未更動 `webApps`**，待協調者統一批次同步版號至 `v002`。
 
 ## 本機預覽、測試、建置及發布指令
 ```powershell
@@ -37,22 +39,26 @@ cd C:\projects\webApp\doc-cam
 node tools/icons.mjs
 node tools/prepare-preview.mjs
 node --test tools/verify.mjs
+node tools/smoke.mjs   # 需安裝 playwright（CI 自動安裝）
 node tools/preview.mjs
 ```
 
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
-- 尚未建立 Git 與 GitHub 儲存庫；預計為 `peterkuo/doc-cam`、`main` 根目錄、`https://peterkuo.github.io/doc-cam/`。
+- 儲存庫：`https://github.com/peterkuo/doc-cam.git`（分支 `main`、根目錄 GitHub Pages）
+- 正式網址：`https://peterkuo.github.io/doc-cam/`
 
 ## 如何查核線上版本與本機待發布內容
-- 本機預覽版號：`v001`（尚未初始化 Git）。
+- 前一已發布版本：`v001`（`e2fdeff`，已封存至 `history/v001.html`）。
+- 本次待發布／最新發布版本：`v002`（以 `version.js` 與 GitHub `origin/main` 為準）。
 
 ## 統計、搜尋驗證及索引狀態
-- `site.js` 已配置 GoatCounter `/doc-cam/`（僅於正式站連線開啟時觸發）。尚未發布，未驗證線上入帳。
+- `site.js` 已配置 GoatCounter `/doc-cam/`（僅於正式站連線開啟時觸發）。
 
 ## 已測項目與結果、實機待測項目
-- 自動化測試：`node --test tools/verify.mjs` 全數通過；Playwright 無頭瀏覽器走完桌面（`1280×800`）與手機（`390×844`）三步驟流程、彎曲修正、三模式切換、明暗歸零、JPG 下載、零主控台錯誤與零水平溢位。
+- 靜態與單元測試：`node --test tools/verify.mjs` **18/18 PASS**（新增 R2 靜態防線：無重複 `id`、零 CDN 漂移、Open Graph、R053、reduced motion、44px Tokens、`schemaVersion` 與錯誤逃生）。
+- 無頭瀏覽器煙霧測試（系統 Edge CDP）：桌面 `1280×800` 與手機 `390×844` 皆 0 `console.error` / 0 `pageerror` / 0 HTTP ≥ 400 / 0 水平溢位；`#help`、`#pickFileBtn`、`#shutterBtn`、`#close`、`#shareBtn`、`.mode-btn`、`#brightnessReset` 皆 ≥ 44px；`?` 開說明、`Esc` 關閉、R053 分享（`navigator.share` 與剪貼簿降級 1.8s 非擠動 Toast）PASS；三階段裁切／彎曲／旋轉／模式切換／明暗歸零／重整還原／損毀 JSON 安全降級／全域錯誤逃生／`offline.html` (`file://`)／封存 `history/v001.html` (`file://`) 皆 PASS。
 - 實機待測：iPhone Safari / 主畫面版即時觀景窗對焦、Web Share 儲存影像、iOS 照片 EXIF `DocCam` 關鍵字搜尋、補光燈支援度（Android Chrome）、iPad 橫向操作與 Siri `webapp://` 語音啟動。
 
 ## 已知限制與下一步
-- 尚未取得 macOS 簽署環境產生 `tools/doc-cam.shortcut`，首版提供 3 步手動建立與 URL 複製。
-- 下一步：請使用者於本機預覽檢視後，確認「要不要 git & gh？」。
+- 尚未取得 macOS 簽署環境產生 `tools/doc-cam.shortcut`，維持 3 步手動建立與 URL 複製。
+- 下一步：由協調者統一同步 `webApps` 公開清單版號至 `v002`，並在實機驗收上述待測項與 GitHub Actions CI 結果。

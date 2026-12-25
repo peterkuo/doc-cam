@@ -1,0 +1,3756 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#1f1e1c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Doc Camera">
+  <meta name="description" content="Doc Camera — a calm, minimalist document camera for phones and tablets. Capture, flatten, enhance, and save JPGs straight to your photos.">
+  <title>Doc Camera</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  font: 100%/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --bg: #1f1e1c;
+  --surface: #292724;
+  --surface-hi: #34322e;
+  --line: #3c3934;
+  --ink: #f3f0e8;
+  --soft: #a8a298;
+  --accent: #eae6dc;
+  --accent-ink: #1f1e1c;
+  --top-gap: 40px;
+  color-scheme: dark;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 64px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 28px; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); }
+body {
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(12px, env(safe-area-inset-right, 0px))
+           max(12px, env(safe-area-inset-bottom, 0px))
+           max(12px, env(safe-area-inset-left, 0px));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+main#app {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 8px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+}
+.meta-line {
+  font-size: 0.86rem;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.meta-line .byline { color: var(--soft); }
+
+button, select, #offline {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: var(--surface);
+  border-radius: 12px;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 90ms ease, background-color 140ms ease, opacity 140ms ease;
+}
+button:active { transform: scale(0.97); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#help {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 12px;
+}
+.stage[hidden] { display: none; }
+
+/* Stage 1: Viewfinder */
+.viewport-wrap {
+  position: relative;
+  min-height: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #141311;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.viewport-wrap.dragover { outline: 2px dashed var(--accent); outline-offset: -6px; }
+#viewfinder {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.frame-guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: rgba(245, 243, 238, 0.55);
+  stroke-width: 0.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.shutter-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-out;
+}
+.shutter-flash.flash { opacity: 0.7; transition: none; }
+
+.camera-fallback {
+  position: absolute;
+  inset: 0;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+  background: rgba(24, 23, 21, 0.94);
+}
+.camera-fallback[hidden] { display: none; }
+.camera-fallback p { margin: 0; max-width: 24rem; color: var(--soft); line-height: 1.55; }
+
+.camera-dock {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: 6px 8px 4px;
+  min-height: 82px;
+}
+.dock-side-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.dock-side-btn[hidden] { display: none; }
+.dock-side-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.dock-side-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dock-spacer { width: 48px; height: 48px; }
+.dock-spacer[hidden] { display: none; }
+
+.shutter-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  background: transparent;
+  border: 3px solid var(--accent);
+  padding: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.shutter-core {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  display: block;
+}
+.shutter-btn:active .shutter-core { transform: scale(0.92); }
+
+/* Stage 2 & 3: Canvas Workspace */
+.canvas-stage {
+  position: relative;
+  min-height: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #141311;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#cropCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#reviewCanvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  padding: 8px;
+}
+.loupe {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 999px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  background: #141311;
+  z-index: 4;
+}
+.loupe[hidden] { display: none; }
+
+.controls-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tool-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.tool-btn {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 6px;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.tool-btn[aria-pressed="true"] {
+  background: var(--surface-hi);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.btn-icon { font-size: 1.05rem; line-height: 1; }
+
+.primary-pill {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 1rem;
+  border-radius: 14px;
+  padding: 12px 20px;
+  min-height: 48px;
+}
+.full-pill { width: 100%; }
+.ghost-btn {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--soft);
+  padding: 10px 18px;
+  border-radius: 12px;
+}
+
+/* Stage 3: Mode Selector, Brightness Slider, Action Row */
+.mode-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--surface);
+  padding: 4px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+.mode-btn {
+  background: transparent;
+  color: var(--soft);
+  border-radius: 9px;
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+.mode-btn[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.slider-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px;
+}
+.slider-row label { font-size: 0.88rem; color: var(--soft); white-space: nowrap; }
+.slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  height: 28px;
+  cursor: pointer;
+}
+.slider-val {
+  min-width: 44px;
+  min-height: 34px;
+  padding: 4px 6px;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--soft);
+  text-align: center;
+}
+
+.action-row {
+  display: grid;
+  grid-template-columns: 1fr 1.55fr 1fr;
+  gap: 8px;
+  align-items: center;
+}
+.side-action {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 0.88rem;
+  padding: 8px 6px;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.save-pill { width: 100%; }
+
+.toast {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(31, 30, 28, 0.92);
+  border: 1px solid var(--accent);
+  color: var(--ink);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  max-width: 90%;
+  text-align: center;
+  pointer-events: none;
+}
+.toast[hidden] { display: none; }
+
+/* Landscape / Tablet Side-by-Side Layout */
+@media (min-width: 720px) and (orientation: landscape) {
+  .stage {
+    grid-template-rows: 1fr;
+    grid-template-columns: 1fr 220px;
+    align-items: stretch;
+  }
+  .stage-review { grid-template-columns: 1fr 260px; }
+  .camera-dock {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto 1fr;
+    padding: 12px 4px;
+  }
+  .controls-panel { justify-content: center; }
+  .tool-row { grid-template-columns: 1fr; }
+  .action-row { grid-template-columns: 1fr; }
+}
+
+/* Help Dialog */
+dialog {
+  color: var(--ink);
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #252421;
+  padding: 20px;
+}
+dialog::backdrop { background: rgba(12, 12, 11, 0.72); }
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+dialog h2 { margin: 0; font-size: 1.15rem; }
+dialog h3 { margin: 1rem 0 0.3rem; font-size: 0.98rem; }
+dialog h4 { margin: 0.8rem 0 0.25rem; font-size: 0.92rem; color: var(--accent); }
+dialog p { margin: 0.35rem 0 0.75rem; font-size: 0.92rem; color: var(--soft); line-height: 1.55; }
+dialog strong { color: var(--ink); }
+dialog a { color: var(--accent); }
+#close {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 999px;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.lang-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.lang-row select {
+  max-width: 62%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.guide-sections p { margin: 0.6rem 0; }
+
+#launch {
+  margin-block: 1rem;
+  border-block: 1px solid var(--line);
+  padding-block: 4px;
+}
+#launch summary {
+  padding-block: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#siriSteps {
+  padding-inline-start: 1.25rem;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+  color: var(--soft);
+  line-height: 1.55;
+}
+#siriSteps li { margin-bottom: 0.65rem; }
+.shortcut-box {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.shortcut-box code {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.inline-btn {
+  padding: 6px 12px;
+  min-height: 36px;
+  font-size: 0.86rem;
+  border: 1px solid var(--line);
+  background: var(--surface-hi);
+}
+.note-soft { font-size: 0.85rem; }
+
+.install-group { margin-top: 0.75rem; }
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; color: var(--accent); }
+#offline {
+  display: block;
+  margin-top: 0.75rem;
+  padding: 10px 12px;
+  text-align: center;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; font-size: 0.92rem; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.82rem; color: var(--soft); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center; font: inherit; color: inherit;
+  background: var(--surface-hi); text-decoration: none; padding: 8px 12px; border-radius: 12px;
+  min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+
+footer { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; font-size: 0.88rem; }
+.footer-links { display: flex; flex-direction: column; gap: 8px; }
+.footer-links a { display: inline-block; padding-block: 4px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; color: var(--soft); }
+</style>
+</head>
+<body>
+  <main id="app" data-stage="camera">
+    <header class="topbar">
+      <div class="meta-line" dir="ltr"><span id="version"></span><span class="byline"> by TaiOne</span></div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <!-- Stage 1: Live Camera Viewfinder -->
+    <section class="stage stage-camera" aria-label="Camera viewfinder">
+      <div class="viewport-wrap" id="dropZone">
+        <video id="viewfinder" playsinline autoplay muted></video>
+        <svg class="frame-guides" viewBox="0 0 100 133" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M12 18 L12 10 L20 10 M80 10 L88 10 L88 18 M88 115 L88 123 L80 123 M20 123 L12 123 L12 115" />
+        </svg>
+        <div class="shutter-flash" id="shutterFlash" aria-hidden="true"></div>
+        <div class="camera-fallback" id="cameraFallback" hidden>
+          <p id="cameraFallbackMsg" data-text="cameraFallback"></p>
+          <button id="fallbackPickBtn" class="primary-pill" type="button" data-text="choosePhoto">Choose photo or camera</button>
+          <button id="retryCameraBtn" class="ghost-btn" type="button" data-text="retryCamera">Retry camera</button>
+        </div>
+      </div>
+      <div class="dock camera-dock">
+        <button id="pickFileBtn" class="dock-side-btn" type="button" aria-label="Photos or system camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.5"/><path d="M5 17l4.5-4.5 3.5 3.5 2.5-2.5L19 17"/></svg>
+        </button>
+        <button id="shutterBtn" class="shutter-btn" type="button" aria-label="Take photo">
+          <span class="shutter-core"></span>
+        </button>
+        <button id="torchBtn" class="dock-side-btn" type="button" aria-label="Flashlight" aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 9-12h-6l0-8z"/></svg>
+        </button>
+        <span class="dock-spacer" id="torchSpacer" aria-hidden="true"></span>
+      </div>
+    </section>
+
+    <!-- Stage 2: 4-Corner & Optional 4-Edge Curve Adjustment -->
+    <section class="stage stage-crop" aria-label="Adjust document edges" hidden>
+      <div class="canvas-stage" id="cropStage">
+        <canvas id="cropCanvas"></canvas>
+        <canvas id="loupeCanvas" class="loupe" width="160" height="160" hidden aria-hidden="true"></canvas>
+      </div>
+      <div class="controls-panel crop-panel">
+        <div class="tool-row">
+          <button id="retakeFromCrop" class="tool-btn" type="button">
+            <span class="btn-icon" aria-hidden="true">↺</span><span data-text="retake">Retake</span>
+          </button>
+          <button id="curveToggle" class="tool-btn" type="button" aria-pressed="false">
+            <span class="btn-icon" aria-hidden="true">⌒</span><span data-text="curveFix">Curve fix</span>
+          </button>
+          <button id="rotateCrop" class="tool-btn" type="button">
+            <span class="btn-icon" aria-hidden="true">↻</span><span data-text="rotate90">Rotate 90°</span>
+          </button>
+        </div>
+        <button id="confirmCrop" class="primary-pill full-pill" type="button" data-text="flattenConfirm">Flatten</button>
+      </div>
+    </section>
+
+    <!-- Stage 3: Filter, Brightness & Save to Photos -->
+    <section class="stage stage-review" aria-label="Enhance and save" hidden>
+      <div class="canvas-stage review-stage">
+        <canvas id="reviewCanvas"></canvas>
+        <div id="saveToast" class="toast" role="status" aria-live="polite" hidden></div>
+      </div>
+      <div class="controls-panel review-panel">
+        <div class="mode-group" role="radiogroup" aria-label="Document effect">
+          <button class="mode-btn" type="button" role="radio" data-mode="original" aria-checked="false" data-text="modeOriginal">Original</button>
+          <button class="mode-btn" type="button" role="radio" data-mode="clear" aria-checked="true" data-text="modeClear">Clear doc</button>
+          <button class="mode-btn" type="button" role="radio" data-mode="bw" aria-checked="false" data-text="modeBw">B&amp;W</button>
+        </div>
+        <div class="slider-row">
+          <label for="brightness" data-text="brightness">Brightness</label>
+          <input id="brightness" type="range" min="-50" max="50" step="1" value="0">
+          <button id="brightnessReset" class="slider-val" type="button" dir="ltr" title="Reset brightness">0</button>
+        </div>
+        <div class="action-row">
+          <button id="backToCrop" class="side-action" type="button">
+            <span aria-hidden="true">←</span> <span data-text="adjustEdges">Edges</span>
+          </button>
+          <button id="saveBtn" class="primary-pill save-pill" type="button" data-text="saveToPhotos">Save to Photos</button>
+          <button id="retakeFromReview" class="side-action" type="button">
+            <span aria-hidden="true">↺</span> <span data-text="retake">Retake</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <input id="fileInput" type="file" accept="image/*" hidden>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide"><span id="guideAppName" data-text="appTitle">Doc Camera</span> · <span data-text="help">Help</span></h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <label class="lang-row">
+      <span data-text="language">Language</span>
+      <select id="language" aria-label="Language"></select>
+    </label>
+
+    <div class="guide-sections">
+      <p><strong data-text="guideCaptureTitle">Capture or pick.</strong> <span data-text="guideCaptureBody"></span></p>
+      <p><strong data-text="guideCropTitle">Confirm four corners.</strong> <span data-text="guideCropBody"></span></p>
+      <p><strong data-text="guideSaveTitle">Enhance and save JPG.</strong> <span data-text="guideSaveBody"></span></p>
+    </div>
+
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">View other apps by TaiOne ↗</a>
+      </div>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "appTitle": "Doc Camera",
+    "shortcutName": "Doc Camera",
+    "cameraFallback": "Camera access is unavailable here. You can still pick a photo or use your device camera, or drop an image onto this area.",
+    "choosePhoto": "Choose photo or camera",
+    "retryCamera": "Retry camera",
+    "takePhoto": "Take photo",
+    "flashlight": "Flashlight",
+    "retake": "Retake",
+    "curveFix": "Curve fix",
+    "rotate90": "Rotate 90°",
+    "flattenConfirm": "Flatten",
+    "modeOriginal": "Original",
+    "modeClear": "Clear doc",
+    "modeBw": "B&W",
+    "brightness": "Brightness",
+    "resetBrightness": "Reset brightness to 0",
+    "adjustEdges": "Edges",
+    "saveToPhotos": "Save to Photos",
+    "savedNotice": "Saved {file}",
+    "saveFailed": "Could not save the image. Please try again.",
+    "guideCaptureTitle": "Capture or pick.",
+    "guideCaptureBody": "Point at a document and tap the shutter, or tap the bottom-left icon to pick an existing photo or use the system camera.",
+    "guideCropTitle": "Confirm four corners.",
+    "guideCropBody": "Drag any corner with the magnifier to align the paper. Turn on Curve fix to bend all four edges along curled pages, then tap Flatten.",
+    "guideSaveTitle": "Enhance and save JPG.",
+    "guideSaveBody": "Choose Original, Clear doc, or B&W and fine-tune brightness. On iPhone/iPad, tap Save Image in the share sheet. Files use a fixed doc- prefix and DocCam EXIF tag for easy Photos search.",
+    "launchTitle": "Home Screen & Voice Shortcuts",
+    "siriTitle": "Siri Voice Shortcut",
+    "siriIntro": "After adding to your Home Screen, create a 2-action Apple Shortcut so you can say {phrase}.",
+    "useShortcut": "“Hey Siri, {name}”",
+    "siriStep1Title": "Copy URL.",
+    "siriStep1Body": "Open Apple Shortcuts, create a new shortcut, add the URL action, and paste this address:",
+    "siriStep2Title": "Add Open URLs & name it.",
+    "siriStep2Body": "Add the “Open URLs” action below it and name the shortcut “{name}”.",
+    "siriStep3Title": "Test with Siri.",
+    "siriStep3Body": "Run it once manually, then say {phrase}. If you rename it, use your saved name.",
+    "siriWarning": "Siri shortcuts using webapp:// open the installed Home Screen app on supported iOS versions; if it opens Safari instead, launch from the Home Screen icon.",
+    "copyUrl": "Copy URL",
+    "copied": "Copied",
+    "installApp": "Install app",
+    "useGemini": "After installing, try saying “Open {name}” to Gemini. If it opens a browser tab or search instead, tap the Home Screen icon.",
+    "moreApps": "View other apps by TaiOne ↗"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "appTitle": "文件相機",
+    "shortcutName": "文件相機",
+    "cameraFallback": "目前無法開啟鏡頭。你仍可從相簿或系統相機選取照片，或直接把圖片拖曳到這裡。",
+    "choosePhoto": "相簿或系統相機",
+    "retryCamera": "重新開啟鏡頭",
+    "takePhoto": "拍照",
+    "flashlight": "補光燈",
+    "retake": "重拍",
+    "curveFix": "彎曲修正",
+    "rotate90": "轉90°",
+    "flattenConfirm": "拉平確認",
+    "modeOriginal": "原圖",
+    "modeClear": "清晰文件",
+    "modeBw": "黑白",
+    "brightness": "明暗",
+    "resetBrightness": "明暗歸零",
+    "adjustEdges": "調邊角",
+    "saveToPhotos": "存進相簿",
+    "savedNotice": "已儲存 {file}",
+    "saveFailed": "儲存失敗，請再試一次。",
+    "guideCaptureTitle": "拍照或選圖。",
+    "guideCaptureBody": "對準文件按中間大快門，或點左下角從相簿挑照片、呼叫系統相機；電腦版可直接拖曳圖片。",
+    "guideCropTitle": "確認四邊與彎曲修正。",
+    "guideCropBody": "拖動四個角時上方會浮出放大鏡防手指遮擋。紙張捲曲時點「彎曲修正」可微調四邊弧度，確認後按「拉平確認」。",
+    "guideSaveTitle": "調效果並存進相簿。",
+    "guideSaveBody": "切換「原圖」「清晰文件」「黑白」並微調明暗（每次重拍明暗會自動歸零）。iPhone／iPad 在分享面板點「儲存影像」即可進相簿；檔名採固定 doc- 前綴並寫入 DocCam 標籤方便搜尋。",
+    "launchTitle": "主畫面與語音捷徑",
+    "siriTitle": "Siri 語音捷徑",
+    "siriIntro": "加入主畫面後，在 Apple「捷徑」建立兩個動作，就能說 {phrase} 開啟。",
+    "useShortcut": "「嘿 Siri，{name}」",
+    "siriStep1Title": "複製網址。",
+    "siriStep1Body": "打開「捷徑」新增捷徑，加入「URL」動作並貼上以下網址：",
+    "siriStep2Title": "加入打開 URL 並命名。",
+    "siriStep2Body": "接著加入「打開 URL」動作，並將捷徑命名為「{name}」。",
+    "siriStep3Title": "語音呼叫。",
+    "siriStep3Body": "先手動執行一次，再說 {phrase}。自行改名後請說實際儲存的名稱。",
+    "siriWarning": "使用 webapp:// 可在支援的 iOS 版本直接開啟主畫面版；若改開 Safari，請直接點主畫面圖示開啟。",
+    "copyUrl": "複製網址",
+    "copied": "已複製",
+    "installApp": "安裝應用程式",
+    "useGemini": "安裝後可對 Gemini 說「開啟{name}」。若只開啟搜尋或一般分頁，請直接點主畫面圖示。",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "appTitle": "文档相机",
+    "shortcutName": "文档相机",
+    "cameraFallback": "当前无法打开摄像头。你仍可从相册或系统相机选择照片，或将图片拖放到此处。",
+    "choosePhoto": "相册或系统相机",
+    "retryCamera": "重试摄像头",
+    "takePhoto": "拍照",
+    "flashlight": "补光灯",
+    "retake": "重拍",
+    "curveFix": "弯曲修正",
+    "rotate90": "旋转90°",
+    "flattenConfirm": "拉平确认",
+    "modeOriginal": "原图",
+    "modeClear": "清晰文档",
+    "modeBw": "黑白",
+    "brightness": "明暗",
+    "resetBrightness": "明暗归零",
+    "adjustEdges": "调边角",
+    "saveToPhotos": "存入相册",
+    "savedNotice": "已保存 {file}",
+    "saveFailed": "保存失败，请重试。",
+    "guideCaptureTitle": "拍照或选图。",
+    "guideCaptureBody": "对准文档按下快门，或点左下角从相册选择照片、调用系统相机。",
+    "guideCropTitle": "确认四边与弯曲修正。",
+    "guideCropBody": "拖动四角时上方会显示放大镜。纸张弯曲时点“弯曲修正”调整四边弧度，确认后点“拉平确认”。",
+    "guideSaveTitle": "调效果并存入相册。",
+    "guideSaveBody": "选择“原图”“清晰文档”或“黑白”并微调明暗。iPhone/iPad 在分享菜单点“存储图像”即可进入相册，文件名带 doc- 前缀并写入 DocCam 标签方便搜索。",
+    "launchTitle": "主屏幕与语音快捷指令",
+    "siriTitle": "Siri 语音快捷指令",
+    "siriIntro": "添加到主屏幕后，在 Apple“快捷指令”中新建两步动作，即可说 {phrase} 打开。",
+    "useShortcut": "“嘿 Siri，{name}”",
+    "siriStep1Title": "复制网址。",
+    "siriStep1Body": "打开“快捷指令”新建指令，添加“URL”操作并粘贴此地址：",
+    "siriStep2Title": "添加打开 URL 并命名。",
+    "siriStep2Body": "在下方添加“打开 URL”操作，并将指令命名为“{name}”。",
+    "siriStep3Title": "语音调用。",
+    "siriStep3Body": "先手动运行一次，再说 {phrase}。改名后请说实际保存的名称。",
+    "siriWarning": "使用 webapp:// 可在支持的 iOS 版本直接打开主屏幕版；若打开了 Safari，请直接点主屏幕图标。",
+    "copyUrl": "复制网址",
+    "copied": "已复制",
+    "installApp": "安装应用",
+    "useGemini": "安装后可对 Gemini 说“打开{name}”。若仅打开搜索或浏览器标签页，请点主屏幕图标。",
+    "moreApps": "查看 TaiOne 的其他应用 ↗"
+  },
+  "ja": {
+    "name": "日本語",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "appTitle": "書類カメラ",
+    "shortcutName": "書類カメラ",
+    "cameraFallback": "カメラを利用できません。写真を選ぶか、画像をここへドロップしてください。",
+    "choosePhoto": "写真・標準カメラ",
+    "retryCamera": "カメラを再試行",
+    "takePhoto": "撮影",
+    "flashlight": "ライト",
+    "retake": "撮り直す",
+    "curveFix": "歪み補正",
+    "rotate90": "90°回転",
+    "flattenConfirm": "補正を確定",
+    "modeOriginal": "元の画像",
+    "modeClear": "くっきり書類",
+    "modeBw": "白黒",
+    "brightness": "明るさ",
+    "resetBrightness": "明るさを0に戻す",
+    "adjustEdges": "四隅を調整",
+    "saveToPhotos": "写真に保存",
+    "savedNotice": "{file} を保存しました",
+    "saveFailed": "保存できませんでした。もう一度お試しください。",
+    "guideCaptureTitle": "撮影または写真を選択。",
+    "guideCaptureBody": "書類を写してシャッターを押すか、左下から写真や標準カメラを選べます。",
+    "guideCropTitle": "四隅と歪みを確認。",
+    "guideCropBody": "角を動かすと拡大鏡が出ます。紙が曲がっているときは「歪み補正」で四辺のカーブを合わせて「補正を確定」を押します。",
+    "guideSaveTitle": "仕上げてJPG保存。",
+    "guideSaveBody": "「元の画像」「くっきり書類」「白黒」と明るさを調整します。iPhone/iPadでは共有メニューの「画像を保存」を選びます。doc- ファイル名と DocCam タグで検索しやすくなります。",
+    "launchTitle": "ホーム画面と音声ショートカット",
+    "siriTitle": "Siri 音声ショートカット",
+    "siriIntro": "ホーム画面に追加後、Appleショートカットを2つ組むと {phrase} で開けます。",
+    "useShortcut": "「Hey Siri、{name}」",
+    "siriStep1Title": "URLをコピー。",
+    "siriStep1Body": "「ショートカット」で新規作成し、「URL」アクションに次を貼り付けます：",
+    "siriStep2Title": "URLを開くを追加して命名。",
+    "siriStep2Body": "続けて「URLを開く」を追加し、名前を「{name}」にします。",
+    "siriStep3Title": "Siriで呼ぶ。",
+    "siriStep3Body": "一度手動で実行してから {phrase} と話しかけてください。",
+    "siriWarning": "webapp:// は対応iOSでホーム画面版を開きます。Safariが開く場合はホーム画面アイコンから起動してください。",
+    "copyUrl": "URLをコピー",
+    "copied": "コピーしました",
+    "installApp": "アプリをインストール",
+    "useGemini": "インストール後、Geminiに「{name}を開いて」と話しかけてみてください。",
+    "moreApps": "TaiOne の他のアプリを見る ↗"
+  },
+  "ko": {
+    "name": "한국어",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "appTitle": "문서 카메라",
+    "shortcutName": "문서 카메라",
+    "cameraFallback": "카메라를 사용할 수 없습니다. 사진을 선택하거나 이미지를 이곳에 놓아 주세요.",
+    "choosePhoto": "사진 또는 기본 카메라",
+    "retryCamera": "카메라 다시 시도",
+    "takePhoto": "촬영",
+    "flashlight": "플래시",
+    "retake": "다시 찍기",
+    "curveFix": "곡면 보정",
+    "rotate90": "90° 회전",
+    "flattenConfirm": "평평하게 펴기",
+    "modeOriginal": "원본",
+    "modeClear": "선명한 문서",
+    "modeBw": "흑백",
+    "brightness": "밝기",
+    "resetBrightness": "밝기 0으로 초기화",
+    "adjustEdges": "모서리 조정",
+    "saveToPhotos": "앨범에 저장",
+    "savedNotice": "{file} 저장됨",
+    "saveFailed": "저장에 실패했습니다. 다시 시도해 주세요.",
+    "guideCaptureTitle": "촬영 또는 사진 선택.",
+    "guideCaptureBody": "문서를 비추고 셔터를 누르거나 왼쪽 아래에서 앨범·기본 카메라를 선택하세요.",
+    "guideCropTitle": "네 모서리와 곡면 확인.",
+    "guideCropBody": "모서리를 끌면 돋보기가 나타납니다. 종이가 휘었으면 “곡면 보정”으로 네 변을 맞춘 뒤 “평평하게 펴기”를 누르세요.",
+    "guideSaveTitle": "보정 후 JPG 저장.",
+    "guideSaveBody": "원본·선명한 문서·흑백을 고르고 밝기를 조절하세요. iPhone/iPad는 공유 시트에서 “이미지 저장”을 누릅니다. doc- 파일명과 DocCam 태그로 사진 앱에서 쉽게 찾을 수 있습니다.",
+    "launchTitle": "홈 화면 및 음성 단축어",
+    "siriTitle": "Siri 음성 단축어",
+    "siriIntro": "홈 화면에 추가한 뒤 Apple 단축어 2단계를 만들면 {phrase}라고 말해 열 수 있습니다.",
+    "useShortcut": "“Siri야, {name}”",
+    "siriStep1Title": "URL 복사.",
+    "siriStep1Body": "“단축어” 앱에서 새 단축어를 만들고 “URL” 동작에 아래 주소를 붙여 넣으세요:",
+    "siriStep2Title": "URL 열기 추가 및 이름 지정.",
+    "siriStep2Body": "“URL 열기” 동작을 추가하고 이름을 “{name}”(으)로 저장하세요.",
+    "siriStep3Title": "Siri로 실행.",
+    "siriStep3Body": "한 번 직접 실행한 뒤 {phrase}라고 말해 보세요.",
+    "siriWarning": "webapp://은 지원되는 iOS에서 홈 화면 앱을 엽니다. Safari가 열리면 홈 화면 아이콘을 눌러 실행하세요.",
+    "copyUrl": "URL 복사",
+    "copied": "복사됨",
+    "installApp": "앱 설치",
+    "useGemini": "설치 후 Gemini에게 “{name} 열어줘”라고 말해 보세요.",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗"
+  },
+  "es": {
+    "name": "Español",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "appTitle": "Cámara de documentos",
+    "shortcutName": "Cámara de documentos",
+    "cameraFallback": "La cámara no está disponible aquí. Puedes elegir una foto o soltar una imagen.",
+    "choosePhoto": "Elegir foto o cámara",
+    "retryCamera": "Reintentar cámara",
+    "takePhoto": "Tomar foto",
+    "flashlight": "Linterna",
+    "retake": "Repetir",
+    "curveFix": "Corregir curva",
+    "rotate90": "Girar 90°",
+    "flattenConfirm": "Aplanar",
+    "modeOriginal": "Original",
+    "modeClear": "Documento claro",
+    "modeBw": "B/N",
+    "brightness": "Brillo",
+    "resetBrightness": "Restablecer brillo a 0",
+    "adjustEdges": "Bordes",
+    "saveToPhotos": "Guardar en Fotos",
+    "savedNotice": "Guardado {file}",
+    "saveFailed": "No se pudo guardar la imagen.",
+    "guideCaptureTitle": "Captura o elige una foto.",
+    "guideCaptureBody": "Apunta al documento y pulsa el obturador, o usa el icono inferior izquierdo para elegir una foto.",
+    "guideCropTitle": "Ajusta las cuatro esquinas.",
+    "guideCropBody": "Arrastra cada esquina con la lupa. Activa Corregir curva para páginas dobladas y pulsa Aplanar.",
+    "guideSaveTitle": "Mejora y guarda en JPG.",
+    "guideSaveBody": "Elige Original, Documento claro o B/N y ajusta el brillo. En iPhone/iPad pulsa Guardar imagen en el menú compartir. Usa el prefijo doc- y la etiqueta EXIF DocCam.",
+    "launchTitle": "Pantalla de inicio y atajos de voz",
+    "siriTitle": "Atajo de voz de Siri",
+    "siriIntro": "Tras añadir a inicio, crea un atajo de 2 acciones para decir {phrase}.",
+    "useShortcut": "«Oye Siri, {name}»",
+    "siriStep1Title": "Copia la URL.",
+    "siriStep1Body": "En Atajos de Apple añade la acción URL y pega esta dirección:",
+    "siriStep2Title": "Añade Abrir URL y nómbralo.",
+    "siriStep2Body": "Añade «Abrir URL» debajo y guarda el atajo como «{name}».",
+    "siriStep3Title": "Pruébalo con Siri.",
+    "siriStep3Body": "Ejecútalo una vez y luego di {phrase}.",
+    "siriWarning": "webapp:// abre la app de inicio en versiones de iOS compatibles; si abre Safari, usa el icono.",
+    "copyUrl": "Copiar URL",
+    "copied": "Copiado",
+    "installApp": "Instalar app",
+    "useGemini": "Tras instalar, prueba decir «Abrir {name}» a Gemini.",
+    "moreApps": "Ver otras apps de TaiOne ↗"
+  },
+  "pt": {
+    "name": "Português",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "appTitle": "Câmera de documentos",
+    "shortcutName": "Câmera de documentos",
+    "cameraFallback": "A câmera não está disponível aqui. Você pode escolher uma foto ou soltar uma imagem.",
+    "choosePhoto": "Escolher foto ou câmera",
+    "retryCamera": "Tentar câmera novamente",
+    "takePhoto": "Tirar foto",
+    "flashlight": "Lanterna",
+    "retake": "Refazer",
+    "curveFix": "Corrigir curva",
+    "rotate90": "Girar 90°",
+    "flattenConfirm": "Aplanar",
+    "modeOriginal": "Original",
+    "modeClear": "Documento nítido",
+    "modeBw": "P&B",
+    "brightness": "Brilho",
+    "resetBrightness": "Zerar brilho",
+    "adjustEdges": "Bordas",
+    "saveToPhotos": "Salvar em Fotos",
+    "savedNotice": "Salvo {file}",
+    "saveFailed": "Não foi possível salvar a imagem.",
+    "guideCaptureTitle": "Fotografe ou escolha.",
+    "guideCaptureBody": "Aponte para o documento e toque no obturador, ou escolha uma foto no canto inferior esquerdo.",
+    "guideCropTitle": "Confirme os quatro cantos.",
+    "guideCropBody": "Arraste os cantos com a lupa. Ative Corrigir curva para páginas curvadas e toque em Aplanar.",
+    "guideSaveTitle": "Ajuste e salve em JPG.",
+    "guideSaveBody": "Escolha Original, Documento nítido ou P&B e ajuste o brilho. No iPhone/iPad toque em Salvar Imagem ao compartilhar. Prefixo doc- e tag EXIF DocCam facilitam a busca.",
+    "launchTitle": "Tela inicial e atalhos de voz",
+    "siriTitle": "Atalho de voz da Siri",
+    "siriIntro": "Após adicionar à tela inicial, crie um atalho de 2 ações para dizer {phrase}.",
+    "useShortcut": "“E aí Siri, {name}”",
+    "siriStep1Title": "Copie a URL.",
+    "siriStep1Body": "No app Atalhos, adicione a ação URL e cole este endereço:",
+    "siriStep2Title": "Adicione Abrir URLs e nomeie.",
+    "siriStep2Body": "Adicione “Abrir URLs” abaixo e nomeie o atalho como “{name}”.",
+    "siriStep3Title": "Teste com a Siri.",
+    "siriStep3Body": "Execute uma vez e depois diga {phrase}.",
+    "siriWarning": "webapp:// abre o app da tela inicial em versões compatíveis do iOS; se abrir o Safari, use o ícone.",
+    "copyUrl": "Copiar URL",
+    "copied": "Copiado",
+    "installApp": "Instalar app",
+    "useGemini": "Após instalar, experimente dizer “Abrir {name}” ao Gemini.",
+    "moreApps": "Ver outros apps de TaiOne ↗"
+  },
+  "fr": {
+    "name": "Français",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "appTitle": "Caméra document",
+    "shortcutName": "Caméra document",
+    "cameraFallback": "La caméra est indisponible ici. Choisissez une photo ou déposez une image.",
+    "choosePhoto": "Choisir une photo",
+    "retryCamera": "Réessayer la caméra",
+    "takePhoto": "Prendre une photo",
+    "flashlight": "Torche",
+    "retake": "Reprendre",
+    "curveFix": "Courbure",
+    "rotate90": "Pivoter 90°",
+    "flattenConfirm": "Aplatir",
+    "modeOriginal": "Original",
+    "modeClear": "Document net",
+    "modeBw": "N&B",
+    "brightness": "Luminosité",
+    "resetBrightness": "Réinitialiser la luminosité",
+    "adjustEdges": "Bords",
+    "saveToPhotos": "Enregistrer",
+    "savedNotice": "Enregistré : {file}",
+    "saveFailed": "Échec de l’enregistrement.",
+    "guideCaptureTitle": "Capturez ou importez.",
+    "guideCaptureBody": "Visez le document et appuyez sur le déclencheur, ou choisissez une photo en bas à gauche.",
+    "guideCropTitle": "Ajustez les quatre coins.",
+    "guideCropBody": "Déplacez les coins avec la loupe. Activez Courbure pour les pages bombées, puis appuyez sur Aplatir.",
+    "guideSaveTitle": "Améliorez et enregistrez en JPG.",
+    "guideSaveBody": "Choisissez Original, Document net ou N&B et ajustez la luminosité. Sur iPhone/iPad, choisissez Enregistrer l’image. Préfixe doc- et balise EXIF DocCam inclus.",
+    "launchTitle": "Écran d’accueil et raccourcis vocaux",
+    "siriTitle": "Raccourci vocal Siri",
+    "siriIntro": "Après l’ajout à l’écran d’accueil, créez un raccourci en 2 actions pour dire {phrase}.",
+    "useShortcut": "« Dis Siri, {name} »",
+    "siriStep1Title": "Copiez l’URL.",
+    "siriStep1Body": "Dans Raccourcis Apple, ajoutez l’action URL et collez cette adresse :",
+    "siriStep2Title": "Ajoutez Ouvrir les URL et nommez.",
+    "siriStep2Body": "Ajoutez « Ouvrir les URL » puis nommez le raccourci « {name} ».",
+    "siriStep3Title": "Testez avec Siri.",
+    "siriStep3Body": "Lancez-le une fois puis dites {phrase}.",
+    "siriWarning": "webapp:// ouvre l’app d’accueil sur les versions iOS compatibles ; sinon ouvrez l’icône directement.",
+    "copyUrl": "Copier l’URL",
+    "copied": "Copié",
+    "installApp": "Installer l’app",
+    "useGemini": "Après installation, essayez de dire « Ouvre {name} » à Gemini.",
+    "moreApps": "Voir d’autres apps de TaiOne ↗"
+  },
+  "de": {
+    "name": "Deutsch",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "appTitle": "Dokumentkamera",
+    "shortcutName": "Dokumentkamera",
+    "cameraFallback": "Kamera ist hier nicht verfügbar. Wähle ein Foto oder ziehe ein Bild hierher.",
+    "choosePhoto": "Foto oder Kamera wählen",
+    "retryCamera": "Kamera erneut versuchen",
+    "takePhoto": "Foto aufnehmen",
+    "flashlight": "Licht",
+    "retake": "Neu",
+    "curveFix": "Krümmung",
+    "rotate90": "90° drehen",
+    "flattenConfirm": "Begradigen",
+    "modeOriginal": "Original",
+    "modeClear": "Klares Dok.",
+    "modeBw": "S/W",
+    "brightness": "Helligkeit",
+    "resetBrightness": "Helligkeit auf 0",
+    "adjustEdges": "Kanten",
+    "saveToPhotos": "In Fotos sichern",
+    "savedNotice": "Gespeichert: {file}",
+    "saveFailed": "Bild konnte nicht gespeichert werden.",
+    "guideCaptureTitle": "Aufnehmen oder wählen.",
+    "guideCaptureBody": "Richte die Kamera auf das Dokument und drücke den Auslöser, oder wähle unten links ein Foto.",
+    "guideCropTitle": "Vier Ecken prüfen.",
+    "guideCropBody": "Ziehe die Ecken mit der Lupe. Aktiviere Krümmung für gebogene Seiten und tippe auf Begradigen.",
+    "guideSaveTitle": "Optimieren & als JPG sichern.",
+    "guideSaveBody": "Wähle Original, Klares Dok. oder S/W und regle die Helligkeit. Auf iPhone/iPad im Teilen-Menü „Bild sichern“ wählen. Mit doc- Präfix und DocCam EXIF-Tag.",
+    "launchTitle": "Home-Bildschirm & Sprachkurzbefehle",
+    "siriTitle": "Siri-Sprachkurzbefehl",
+    "siriIntro": "Nach dem Hinzufügen zum Home-Bildschirm erstelle einen 2-Schritt-Kurzbefehl für {phrase}.",
+    "useShortcut": "„Hey Siri, {name}“",
+    "siriStep1Title": "URL kopieren.",
+    "siriStep1Body": "In Apple Kurzbefehle die Aktion „URL“ hinzufügen und diese Adresse einfügen:",
+    "siriStep2Title": "URLs öffnen & benennen.",
+    "siriStep2Body": "Füge „URLs öffnen“ hinzu und benenne den Kurzbefehl „{name}“.",
+    "siriStep3Title": "Mit Siri testen.",
+    "siriStep3Body": "Einmal manuell starten, dann {phrase} sagen.",
+    "siriWarning": "webapp:// öffnet die Home-Bildschirm-App auf unterstützten iOS-Versionen; sonst das Symbol antippen.",
+    "copyUrl": "URL kopieren",
+    "copied": "Kopiert",
+    "installApp": "App installieren",
+    "useGemini": "Nach der Installation sage zu Gemini „Öffne {name}“.",
+    "moreApps": "Weitere Apps von TaiOne ansehen ↗"
+  },
+  "it": {
+    "name": "Italiano",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "appTitle": "Fotocamera documenti",
+    "shortcutName": "Fotocamera documenti",
+    "cameraFallback": "Fotocamera non disponibile qui. Scegli una foto o trascina un’immagine.",
+    "choosePhoto": "Scegli foto o fotocamera",
+    "retryCamera": "Riprova fotocamera",
+    "takePhoto": "Scatta foto",
+    "flashlight": "Torcia",
+    "retake": "Rifai",
+    "curveFix": "Curvatura",
+    "rotate90": "Ruota 90°",
+    "flattenConfirm": "Appiattisci",
+    "modeOriginal": "Originale",
+    "modeClear": "Documento chiaro",
+    "modeBw": "B/N",
+    "brightness": "Luminosità",
+    "resetBrightness": "Azzera luminosità",
+    "adjustEdges": "Bordi",
+    "saveToPhotos": "Salva in Foto",
+    "savedNotice": "Salvato {file}",
+    "saveFailed": "Impossibile salvare l’immagine.",
+    "guideCaptureTitle": "Scatta o scegli.",
+    "guideCaptureBody": "Inquadra il documento e premi l’otturatore, oppure scegli una foto in basso a sinistra.",
+    "guideCropTitle": "Conferma i quattro angoli.",
+    "guideCropBody": "Trascina gli angoli con la lente. Attiva Curvatura per pagine piegate e tocca Appiattisci.",
+    "guideSaveTitle": "Migliora e salva in JPG.",
+    "guideSaveBody": "Scegli Originale, Documento chiaro o B/N e regola la luminosità. Su iPhone/iPad tocca Salva immagine. Prefisso doc- e tag EXIF DocCam inclusi.",
+    "launchTitle": "Schermata Home e comandi vocali",
+    "siriTitle": "Comando vocale Siri",
+    "siriIntro": "Dopo aver aggiunto a Home, crea un comando rapido di 2 azioni per dire {phrase}.",
+    "useShortcut": "“Ehi Siri, {name}”",
+    "siriStep1Title": "Copia URL.",
+    "siriStep1Body": "In Comandi Rapidi aggiungi l’azione URL e incolla questo indirizzo:",
+    "siriStep2Title": "Aggiungi Apri URL e rinomina.",
+    "siriStep2Body": "Aggiungi “Apri URL” sotto e chiama il comando “{name}”.",
+    "siriStep3Title": "Prova con Siri.",
+    "siriStep3Body": "Avvialo una volta a mano, poi di’ {phrase}.",
+    "siriWarning": "webapp:// apre l’app Home su iOS supportati; se apre Safari, usa l’icona.",
+    "copyUrl": "Copia URL",
+    "copied": "Copiato",
+    "installApp": "Installa app",
+    "useGemini": "Dopo l’installazione prova a dire “Apri {name}” a Gemini.",
+    "moreApps": "Vedi altre app di TaiOne ↗"
+  },
+  "ru": {
+    "name": "Русский",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "appTitle": "Камера для документов",
+    "shortcutName": "Камера для документов",
+    "cameraFallback": "Камера недоступна. Выберите фото или перетащите изображение сюда.",
+    "choosePhoto": "Выбрать фото или камеру",
+    "retryCamera": "Повторить камеру",
+    "takePhoto": "Снять",
+    "flashlight": "Фонарик",
+    "retake": "Переснять",
+    "curveFix": "Изгиб",
+    "rotate90": "Поворот 90°",
+    "flattenConfirm": "Выровнять",
+    "modeOriginal": "Оригинал",
+    "modeClear": "Чёткий док.",
+    "modeBw": "Ч/Б",
+    "brightness": "Яркость",
+    "resetBrightness": "Сбросить яркость",
+    "adjustEdges": "Края",
+    "saveToPhotos": "В фото",
+    "savedNotice": "Сохранено: {file}",
+    "saveFailed": "Не удалось сохранить изображение.",
+    "guideCaptureTitle": "Снимите или выберите фото.",
+    "guideCaptureBody": "Наведите на документ и нажмите спуск, либо выберите фото слева внизу.",
+    "guideCropTitle": "Проверьте четыре угла.",
+    "guideCropBody": "Перетягивайте углы с лупой. Включите «Изгиб» для изогнутых страниц и нажмите «Выровнять».",
+    "guideSaveTitle": "Улучшите и сохраните JPG.",
+    "guideSaveBody": "Выберите режим и яркость. На iPhone/iPad выберите «Сохранить изображение» в меню «Поделиться». Префикс doc- и EXIF-тег DocCam помогут найти файл.",
+    "launchTitle": "Экран «Домой» и голосовые команды",
+    "siriTitle": "Голосовая команда Siri",
+    "siriIntro": "После добавления на экран «Домой» создайте команду из 2 действий, чтобы говорить {phrase}.",
+    "useShortcut": "«Привет, Siri, {name}»",
+    "siriStep1Title": "Скопируйте URL.",
+    "siriStep1Body": "В приложении «Команды» добавьте действие URL и вставьте адрес:",
+    "siriStep2Title": "Добавьте «Открыть URL» и назовите.",
+    "siriStep2Body": "Добавьте «Открыть URL» ниже и назовите команду «{name}».",
+    "siriStep3Title": "Проверьте с Siri.",
+    "siriStep3Body": "Запустите один раз вручную, затем скажите {phrase}.",
+    "siriWarning": "webapp:// открывает веб-приложение на поддерживаемых версиях iOS; если открылся Safari, используйте значок.",
+    "copyUrl": "Копировать URL",
+    "copied": "Скопировано",
+    "installApp": "Установить приложение",
+    "useGemini": "После установки попробуйте сказать Gemini «Открой {name}».",
+    "moreApps": "Другие приложения TaiOne ↗"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "appTitle": "Belge Kamerası",
+    "shortcutName": "Belge Kamerası",
+    "cameraFallback": "Kamera burada kullanılamıyor. Fotoğraf seçebilir veya görsel bırakabilirsiniz.",
+    "choosePhoto": "Fotoğraf veya kamera seç",
+    "retryCamera": "Kamerayı yeniden dene",
+    "takePhoto": "Fotoğraf çek",
+    "flashlight": "Flaş",
+    "retake": "Tekrar çek",
+    "curveFix": "Eğri düzelt",
+    "rotate90": "90° döndür",
+    "flattenConfirm": "Düzleştir",
+    "modeOriginal": "Orijinal",
+    "modeClear": "Net belge",
+    "modeBw": "S/B",
+    "brightness": "Parlaklık",
+    "resetBrightness": "Parlaklığı sıfırla",
+    "adjustEdges": "Kenarlar",
+    "saveToPhotos": "Fotoğraflara kaydet",
+    "savedNotice": "Kaydedildi: {file}",
+    "saveFailed": "Görsel kaydedilemedi.",
+    "guideCaptureTitle": "Çekin veya seçin.",
+    "guideCaptureBody": "Belgeye doğrultup deklanşöre basın ya da sol alttan fotoğraf seçin.",
+    "guideCropTitle": "Dört köşeyi onaylayın.",
+    "guideCropBody": "Büyüteçle köşeleri hizalayın. Kıvrık sayfalar için Eğri düzelt’i açıp Düzleştir’e basın.",
+    "guideSaveTitle": "İyileştirin ve JPG kaydedin.",
+    "guideSaveBody": "Modu ve parlaklığı ayarlayın. iPhone/iPad’de paylaşım menüsünden Görüntüyü Kaydet’e dokunun. doc- öneki ve DocCam EXIF etiketi eklenir.",
+    "launchTitle": "Ana Ekran ve Sesli Kestirmeler",
+    "siriTitle": "Siri Sesli Kestirmesi",
+    "siriIntro": "Ana Ekrana ekledikten sonra {phrase} diyebilmek için 2 adımlı Kestirme oluşturun.",
+    "useShortcut": "“Hey Siri, {name}”",
+    "siriStep1Title": "URL’yi kopyalayın.",
+    "siriStep1Body": "Apple Kestirmeler’de URL eylemini ekleyip bu adresi yapıştırın:",
+    "siriStep2Title": "URL’leri Aç ekleyip adlandırın.",
+    "siriStep2Body": "Altına “URL’leri Aç” ekleyin ve kestirmeye “{name}” adını verin.",
+    "siriStep3Title": "Siri ile deneyin.",
+    "siriStep3Body": "Bir kez elle çalıştırıp ardından {phrase} deyin.",
+    "siriWarning": "webapp:// desteklenen iOS sürümlerinde Ana Ekran uygulamasını açar; Safari açılırsa simgeye dokunun.",
+    "copyUrl": "URL kopyala",
+    "copied": "Kopyalandı",
+    "installApp": "Uygulamayı yükle",
+    "useGemini": "Yükledikten sonra Gemini’ye “{name} aç” demeyi deneyin.",
+    "moreApps": "TaiOne’ın diğer uygulamalarını gör ↗"
+  },
+  "ar": {
+    "name": "العربية",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "appTitle": "كاميرا المستندات",
+    "shortcutName": "كاميرا المستندات",
+    "cameraFallback": "الكاميرا غير متاحة هنا. يمكنك اختيار صورة أو إفلات صورة هنا.",
+    "choosePhoto": "اختيار صورة أو كاميرا",
+    "retryCamera": "إعادة المحاولة",
+    "takePhoto": "التقاط صورة",
+    "flashlight": "الفلاش",
+    "retake": "إعادة التصوير",
+    "curveFix": "تصحيح الانحناء",
+    "rotate90": "تدوير 90°",
+    "flattenConfirm": "تسوية الورقة",
+    "modeOriginal": "أصلي",
+    "modeClear": "مستند واضح",
+    "modeBw": "أبيض وأسود",
+    "brightness": "السطوع",
+    "resetBrightness": "إعادة السطوع إلى 0",
+    "adjustEdges": "الحواف",
+    "saveToPhotos": "حفظ في الصور",
+    "savedNotice": "تم حفظ {file}",
+    "saveFailed": "تعذر حفظ الصورة. حاول مرة أخرى.",
+    "guideCaptureTitle": "التقط أو اختر صورة.",
+    "guideCaptureBody": "وجّه الكاميرا للمستند واضغط زر الالتقاط، أو اختر صورة من الزر السفلي.",
+    "guideCropTitle": "تأكيد الزوايا الأربع.",
+    "guideCropBody": "اسحب الزوايا مع العدسة المكبرة. فعّل تصحيح الانحناء للأوراق المنحنية ثم اضغط تسوية الورقة.",
+    "guideSaveTitle": "تحسين وحفظ JPG.",
+    "guideSaveBody": "اختر النمط واضبط السطوع. على iPhone/iPad اختر «حفظ الصورة» من قائمة المشاركة. تُحفظ الملفات ببادئة doc- ووسم EXIF DocCam لسهولة البحث.",
+    "launchTitle": "الشاشة الرئيسية واختصارات الصوت",
+    "siriTitle": "اختصار Siri الصوتي",
+    "siriIntro": "بعد الإضافة للشاشة الرئيسية، أنشئ اختصاراً من خطوتين لتقول {phrase}.",
+    "useShortcut": "«يا Siri، {name}»",
+    "siriStep1Title": "انسخ الرابط.",
+    "siriStep1Body": "افتح تطبيق الاختصارات وأضف إجراء URL والصق هذا العنوان:",
+    "siriStep2Title": "أضف فتح الروابط وسمّه.",
+    "siriStep2Body": "أضف إجراء «فتح عناوين URL» أسفله وسمّ الاختصار «{name}».",
+    "siriStep3Title": "جرّبه مع Siri.",
+    "siriStep3Body": "شغّله يدوياً مرة واحدة ثم قل {phrase}.",
+    "siriWarning": "يفتح webapp:// تطبيق الشاشة الرئيسية على إصدارات iOS المدعومة؛ إذا فتح Safari فاستخدم الأيقونة.",
+    "copyUrl": "نسخ الرابط",
+    "copied": "تم النسخ",
+    "installApp": "تثبيت التطبيق",
+    "useGemini": "بعد التثبيت جرّب قول «افتح {name}» لـ Gemini.",
+    "moreApps": "عرض تطبيقات TaiOne الأخرى ↗"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "appTitle": "दस्तावेज़ कैमरा",
+    "shortcutName": "दस्तावेज़ कैमरा",
+    "cameraFallback": "यहाँ कैमरा उपलब्ध नहीं है। आप फ़ोटो चुन सकते हैं या छवि यहाँ छोड़ सकते हैं।",
+    "choosePhoto": "फ़ोटो या कैमरा चुनें",
+    "retryCamera": "कैमरा फिर से चलाएँ",
+    "takePhoto": "फ़ोटो लें",
+    "flashlight": "फ़्लैशलाइट",
+    "retake": "फिर से लें",
+    "curveFix": "मोड़ सुधार",
+    "rotate90": "90° घुमाएँ",
+    "flattenConfirm": "सीधा करें",
+    "modeOriginal": "मूल",
+    "modeClear": "साफ़ दस्तावेज़",
+    "modeBw": "श्वेत-श्याम",
+    "brightness": "चमक",
+    "resetBrightness": "चमक 0 करें",
+    "adjustEdges": "किनारे",
+    "saveToPhotos": "फ़ोटो में सहेजें",
+    "savedNotice": "सहेजा गया: {file}",
+    "saveFailed": "छवि सहेजी नहीं जा सकी।",
+    "guideCaptureTitle": "खींचें या चुनें।",
+    "guideCaptureBody": "दस्तावेज़ पर कैमरा रखें और शटर दबाएँ, या नीचे बाएँ से फ़ोटो चुनें।",
+    "guideCropTitle": "चार कोने मिलाएँ।",
+    "guideCropBody": "मैग्निफ़ायर के साथ कोने खींचें। मुड़े कागज़ के लिए मोड़ सुधार चालू करें और सीधा करें दबाएँ।",
+    "guideSaveTitle": "सुधारें और JPG सहेजें।",
+    "guideSaveBody": "मोड और चमक चुनें। iPhone/iPad पर शेयर शीट में Save Image चुनें। खोज के लिए doc- नाम और DocCam EXIF टैग जुड़ा है।",
+    "launchTitle": "होम स्क्रीन और वॉइस शॉर्टकट",
+    "siriTitle": "Siri वॉइस शॉर्टकट",
+    "siriIntro": "होम स्क्रीन पर जोड़ने के बाद 2-स्टेप Apple Shortcut बनाएँ ताकि आप {phrase} कह सकें।",
+    "useShortcut": "“Hey Siri, {name}”",
+    "siriStep1Title": "URL कॉपी करें।",
+    "siriStep1Body": "Shortcuts ऐप में URL एक्शन जोड़ें और यह पता पेस्ट करें:",
+    "siriStep2Title": "Open URLs जोड़ें और नाम दें।",
+    "siriStep2Body": "नीचे “Open URLs” जोड़ें और शॉर्टकट का नाम “{name}” रखें।",
+    "siriStep3Title": "Siri से आज़माएँ।",
+    "siriStep3Body": "एक बार मैन्युअल चलाएँ, फिर {phrase} कहें।",
+    "siriWarning": "webapp:// समर्थित iOS पर होम स्क्रीन ऐप खोलता है; Safari खुले तो आइकन से खोलें।",
+    "copyUrl": "URL कॉपी करें",
+    "copied": "कॉपी हो गया",
+    "installApp": "ऐप इंस्टॉल करें",
+    "useGemini": "इंस्टॉल के बाद Gemini से “{name} खोलो” कहकर देखें।",
+    "moreApps": "TaiOne के अन्य ऐप देखें ↗"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "appTitle": "ডকুমেন্ট ক্যামেরা",
+    "shortcutName": "ডকুমেন্ট ক্যামেরা",
+    "cameraFallback": "এখানে ক্যামেরা পাওয়া যাচ্ছে না। ছবি বেছে নিন বা এখানে ড্রপ করুন।",
+    "choosePhoto": "ছবি বা ক্যামেরা বেছে নিন",
+    "retryCamera": "আবার চেষ্টা করুন",
+    "takePhoto": "ছবি তুলুন",
+    "flashlight": "ফ্ল্যাশলাইট",
+    "retake": "আবার তুলুন",
+    "curveFix": "বাঁক ঠিক করুন",
+    "rotate90": "90° ঘোরান",
+    "flattenConfirm": "সমান করুন",
+    "modeOriginal": "আসল",
+    "modeClear": "পরিষ্কার নথি",
+    "modeBw": "সাদা-কালো",
+    "brightness": "উজ্জ্বলতা",
+    "resetBrightness": "উজ্জ্বলতা ০ করুন",
+    "adjustEdges": "কিনারা",
+    "saveToPhotos": "ফটোতে সেভ করুন",
+    "savedNotice": "সেভ হয়েছে: {file}",
+    "saveFailed": "ছবি সেভ করা যায়নি।",
+    "guideCaptureTitle": "তুলুন বা বাছুন।",
+    "guideCaptureBody": "নথির দিকে ধরে শাটার চাপুন বা নিচে বামদিক থেকে ছবি বেছে নিন।",
+    "guideCropTitle": "চার কোণা মিলিয়ে নিন।",
+    "guideCropBody": "ম্যাগনিফায়ার দিয়ে কোণা টানুন। বাঁকা কাগজের জন্য বাঁক ঠিক করুন চালু করে সমান করুন চাপুন।",
+    "guideSaveTitle": "ঠিক করে JPG সেভ করুন।",
+    "guideSaveBody": "মোড ও উজ্জ্বলতা বেছে নিন। iPhone/iPad-এ শেয়ার মেনু থেকে Save Image চাপুন। সহজে খুঁজতে doc- নাম ও DocCam EXIF ট্যাগ থাকে।",
+    "launchTitle": "হোম স্ক্রিন ও ভয়েস শর্টকাট",
+    "siriTitle": "Siri ভয়েস শর্টকাট",
+    "siriIntro": "হোম স্ক্রিনে যোগ করার পর ২ ধাপের Apple Shortcut তৈরি করলে {phrase} বলে খুলতে পারবেন।",
+    "useShortcut": "“Hey Siri, {name}”",
+    "siriStep1Title": "URL কপি করুন।",
+    "siriStep1Body": "Shortcuts অ্যাপে URL অ্যাকশন যোগ করে এই ঠিকানা পেস্ট করুন:",
+    "siriStep2Title": "Open URLs যোগ করে নাম দিন।",
+    "siriStep2Body": "নিচে “Open URLs” যোগ করুন এবং শর্টকাটের নাম “{name}” দিন।",
+    "siriStep3Title": "Siri দিয়ে পরীক্ষা করুন।",
+    "siriStep3Body": "একবার হাতে চালিয়ে তারপর {phrase} বলুন।",
+    "siriWarning": "সমর্থিত iOS-এ webapp:// হোম স্ক্রিন অ্যাপ খোলে; Safari খুললে আইকন চাপুন।",
+    "copyUrl": "URL কপি করুন",
+    "copied": "কপি হয়েছে",
+    "installApp": "অ্যাপ ইনস্টল করুন",
+    "useGemini": "ইনস্টলের পর Gemini-কে “{name} খোলো” বলে দেখুন।",
+    "moreApps": "TaiOne-এর অন্যান্য অ্যাপ দেখুন ↗"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "appTitle": "Kamera Dokumen",
+    "shortcutName": "Kamera Dokumen",
+    "cameraFallback": "Kamera tidak tersedia di sini. Pilih foto atau seret gambar ke area ini.",
+    "choosePhoto": "Pilih foto atau kamera",
+    "retryCamera": "Coba kamera lagi",
+    "takePhoto": "Ambil foto",
+    "flashlight": "Lampu kilat",
+    "retake": "Ulangi",
+    "curveFix": "Luruskan lengkung",
+    "rotate90": "Putar 90°",
+    "flattenConfirm": "Ratakan",
+    "modeOriginal": "Asli",
+    "modeClear": "Dokumen jelas",
+    "modeBw": "Hitam putih",
+    "brightness": "Kecerahan",
+    "resetBrightness": "Reset kecerahan ke 0",
+    "adjustEdges": "Tepi",
+    "saveToPhotos": "Simpan ke Foto",
+    "savedNotice": "Tersimpan: {file}",
+    "saveFailed": "Gagal menyimpan gambar.",
+    "guideCaptureTitle": "Foto atau pilih gambar.",
+    "guideCaptureBody": "Arahkan ke dokumen lalu tekan rana, atau pilih foto dari tombol kiri bawah.",
+    "guideCropTitle": "Pastikan empat sudut.",
+    "guideCropBody": "Geser sudut dengan kaca pembesar. Aktifkan Luruskan lengkung untuk kertas melengkung lalu tekan Ratakan.",
+    "guideSaveTitle": "Atur efek dan simpan JPG.",
+    "guideSaveBody": "Pilih Asli, Dokumen jelas, atau Hitam putih dan atur kecerahan. Di iPhone/iPad pilih Simpan Gambar. Prefiks doc- dan tag EXIF DocCam memudahkan pencarian.",
+    "launchTitle": "Layar Utama & Pintasan Suara",
+    "siriTitle": "Pintasan Suara Siri",
+    "siriIntro": "Setelah ditambahkan ke Layar Utama, buat Pintasan 2 langkah agar bisa mengucapkan {phrase}.",
+    "useShortcut": "“Hey Siri, {name}”",
+    "siriStep1Title": "Salin URL.",
+    "siriStep1Body": "Di Apple Pintasan, tambahkan tindakan URL dan tempel alamat ini:",
+    "siriStep2Title": "Tambah Buka URL & beri nama.",
+    "siriStep2Body": "Tambahkan “Buka URL” di bawahnya lalu beri nama “{name}”.",
+    "siriStep3Title": "Coba dengan Siri.",
+    "siriStep3Body": "Jalankan sekali secara manual, lalu ucapkan {phrase}.",
+    "siriWarning": "webapp:// membuka aplikasi Layar Utama di iOS yang mendukung; jika membuka Safari, ketuk ikonnya.",
+    "copyUrl": "Salin URL",
+    "copied": "Disalin",
+    "installApp": "Instal aplikasi",
+    "useGemini": "Setelah dipasang, coba katakan “Buka {name}” ke Gemini.",
+    "moreApps": "Lihat aplikasi lain dari TaiOne ↗"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "appTitle": "Máy ảnh tài liệu",
+    "shortcutName": "Máy ảnh tài liệu",
+    "cameraFallback": "Không thể mở máy ảnh tại đây. Bạn có thể chọn ảnh hoặc kéo ảnh vào vùng này.",
+    "choosePhoto": "Chọn ảnh hoặc máy ảnh",
+    "retryCamera": "Thử lại máy ảnh",
+    "takePhoto": "Chụp ảnh",
+    "flashlight": "Đèn flash",
+    "retake": "Chụp lại",
+    "curveFix": "Chỉnh cong",
+    "rotate90": "Xoay 90°",
+    "flattenConfirm": "Làm phẳng",
+    "modeOriginal": "Ảnh gốc",
+    "modeClear": "Tài liệu rõ",
+    "modeBw": "Đen trắng",
+    "brightness": "Độ sáng",
+    "resetBrightness": "Đặt lại độ sáng về 0",
+    "adjustEdges": "Chỉnh góc",
+    "saveToPhotos": "Lưu vào Ảnh",
+    "savedNotice": "Đã lưu {file}",
+    "saveFailed": "Không thể lưu ảnh. Vui lòng thử lại.",
+    "guideCaptureTitle": "Chụp hoặc chọn ảnh.",
+    "guideCaptureBody": "Hướng vào tài liệu và bấm nút chụp, hoặc chọn ảnh ở góc dưới bên trái.",
+    "guideCropTitle": "Xác nhận bốn góc.",
+    "guideCropBody": "Kéo các góc cùng kính lúp. Bật Chỉnh cong khi giấy bị cong rồi bấm Làm phẳng.",
+    "guideSaveTitle": "Chỉnh hiệu ứng và lưu JPG.",
+    "guideSaveBody": "Chọn Ảnh gốc, Tài liệu rõ hoặc Đen trắng và chỉnh độ sáng. Trên iPhone/iPad chọn Lưu hình ảnh. Tên tệp doc- và thẻ EXIF DocCam giúp tìm dễ dàng.",
+    "launchTitle": "Màn hình chính & Phím tắt giọng nói",
+    "siriTitle": "Phím tắt giọng nói Siri",
+    "siriIntro": "Sau khi thêm vào Màn hình chính, tạo Phím tắt 2 bước để nói {phrase}.",
+    "useShortcut": "“Hey Siri, {name}”",
+    "siriStep1Title": "Sao chép URL.",
+    "siriStep1Body": "Trong Phím tắt của Apple, thêm tác vụ URL và dán địa chỉ này:",
+    "siriStep2Title": "Thêm Mở URL và đặt tên.",
+    "siriStep2Body": "Thêm “Mở URL” bên dưới và đặt tên phím tắt là “{name}”.",
+    "siriStep3Title": "Thử với Siri.",
+    "siriStep3Body": "Chạy thủ công một lần rồi nói {phrase}.",
+    "siriWarning": "webapp:// mở ứng dụng Màn hình chính trên iOS được hỗ trợ; nếu mở Safari, hãy chạm biểu tượng.",
+    "copyUrl": "Sao chép URL",
+    "copied": "Đã chép",
+    "installApp": "Cài đặt ứng dụng",
+    "useGemini": "Sau khi cài, hãy thử nói “Mở {name}” với Gemini.",
+    "moreApps": "Xem các ứng dụng khác của TaiOne ↗"
+  },
+  "th": {
+    "name": "ไทย",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "appTitle": "กล้องถ่ายเอกสาร",
+    "shortcutName": "กล้องถ่ายเอกสาร",
+    "cameraFallback": "ไม่สามารถเปิดกล้องได้ที่นี่ คุณยังสามารถเลือกรูปภาพหรือลากรูปมาวางได้",
+    "choosePhoto": "เลือกรูปหรือกล้องระบบ",
+    "retryCamera": "ลองเปิดกล้องอีกครั้ง",
+    "takePhoto": "ถ่ายภาพ",
+    "flashlight": "ไฟฉาย",
+    "retake": "ถ่ายใหม่",
+    "curveFix": "แก้ความโค้ง",
+    "rotate90": "หมุน 90°",
+    "flattenConfirm": "ปรับให้เรียบ",
+    "modeOriginal": "ต้นฉบับ",
+    "modeClear": "เอกสารคมชัด",
+    "modeBw": "ขาวดำ",
+    "brightness": "ความสว่าง",
+    "resetBrightness": "รีเซ็ตความสว่างเป็น 0",
+    "adjustEdges": "ปรับมุม",
+    "saveToPhotos": "บันทึกไปที่รูปภาพ",
+    "savedNotice": "บันทึกแล้ว {file}",
+    "saveFailed": "ไม่สามารถบันทึกรูปได้ กรุณาลองใหม่",
+    "guideCaptureTitle": "ถ่ายหรือเลือกรูป",
+    "guideCaptureBody": "เล็งไปที่เอกสารแล้วกดปุ่มชัตเตอร์ หรือแตะมุมซ้ายล่างเพื่อเลือกรูปหรือใช้กล้องระบบ",
+    "guideCropTitle": "ตรวจสี่มุมและแก้ความโค้ง",
+    "guideCropBody": "ลากมุมทั้งสี่พร้อมแว่นขยาย เปิด “แก้ความโค้ง” เมื่อกระดาษงอ แล้วกด “ปรับให้เรียบ”",
+    "guideSaveTitle": "ปรับภาพและบันทึก JPG",
+    "guideSaveBody": "เลือก ต้นฉบับ เอกสารคมชัด หรือ ขาวดำ แล้วปรับความสว่าง บน iPhone/iPad แตะบันทึกรูปภาพในเมนูแชร์ มีคำนำหน้า doc- และแท็ก EXIF DocCam เพื่อค้นหาง่าย",
+    "launchTitle": "หน้าจอโฮมและคำสั่งลัดเสียง",
+    "siriTitle": "คำสั่งลัดเสียง Siri",
+    "siriIntro": "หลังเพิ่มไปยังหน้าจอโฮม สร้างคำสั่งลัด 2 ขั้นตอนเพื่อพูดว่า {phrase}",
+    "useShortcut": "“หวัดดี Siri {name}”",
+    "siriStep1Title": "คัดลอก URL",
+    "siriStep1Body": "เปิดแอปคำสั่งลัดของ Apple เพิ่มการทำงาน URL แล้ววางที่อยู่นี้:",
+    "siriStep2Title": "เพิ่มเปิด URL และตั้งชื่อ",
+    "siriStep2Body": "เพิ่ม “เปิด URL” ด้านล่างแล้วตั้งชื่อคำสั่งลัดว่า “{name}”",
+    "siriStep3Title": "ทดสอบกับ Siri",
+    "siriStep3Body": "ลองรันด้วยตนเองหนึ่งครั้ง แล้วพูดว่า {phrase}",
+    "siriWarning": "webapp:// ใช้เปิดแอปหน้าจอโฮมบน iOS ที่รองรับ หากเปิด Safari แทน ให้แตะไอคอนหน้าจอโฮม",
+    "copyUrl": "คัดลอก URL",
+    "copied": "คัดลอกแล้ว",
+    "installApp": "ติดตั้งแอป",
+    "useGemini": "หลังติดตั้ง ลองพูดกับ Gemini ว่า “เปิด {name}”",
+    "moreApps": "ดูแอปอื่นๆ ของ TaiOne ↗"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure-JS document imaging engine: corner detection, 4-corner homography,
+// 4-edge curved Coons-patch mesh warp, local shadow removal, and JPEG EXIF tagging.
+const DocImaging = (() => {
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const clampByte = v => (v <= 0 ? 0 : v >= 255 ? 255 : (v + 0.5) | 0);
+
+  function defaultQuad() {
+    return {
+      tl: { x: 0.1, y: 0.1 },
+      tr: { x: 0.9, y: 0.1 },
+      br: { x: 0.9, y: 0.9 },
+      bl: { x: 0.1, y: 0.9 }
+    };
+  }
+
+  function defaultCurveMidpoints(q) {
+    return {
+      top: { x: (q.tl.x + q.tr.x) / 2, y: (q.tl.y + q.tr.y) / 2 },
+      right: { x: (q.tr.x + q.br.x) / 2, y: (q.tr.y + q.br.y) / 2 },
+      bottom: { x: (q.bl.x + q.br.x) / 2, y: (q.bl.y + q.br.y) / 2 },
+      left: { x: (q.tl.x + q.bl.x) / 2, y: (q.tl.y + q.bl.y) / 2 }
+    };
+  }
+
+  function quadArea(q) {
+    const pts = [q.tl, q.tr, q.br, q.bl];
+    let s = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i], b = pts[(i + 1) & 3];
+      s += a.x * b.y - b.x * a.y;
+    }
+    return Math.abs(s) * 0.5;
+  }
+
+  function isConvexQuad(q) {
+    const pts = [q.tl, q.tr, q.br, q.bl];
+    let sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i], b = pts[(i + 1) & 3], c = pts[(i + 2) & 3];
+      const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+      if (Math.abs(cross) < 1e-6) return false;
+      const s = cross > 0 ? 1 : -1;
+      if (!sign) sign = s;
+      else if (s !== sign) return false;
+    }
+    return true;
+  }
+
+  function pointInQuad(px, py, q) {
+    const pts = [q.tl, q.tr, q.br, q.bl];
+    let sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i], b = pts[(i + 1) & 3];
+      const cross = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
+      if (Math.abs(cross) < 1e-6) continue;
+      const s = cross > 0 ? 1 : -1;
+      if (!sign) sign = s;
+      else if (s !== sign) return false;
+    }
+    return true;
+  }
+
+  // Physical document sanity guard:
+  // 1) Roughly rectangular perspective (interior angles 48°..132°, opposite edge ratios 0.42..2.4)
+  // 2) Large enough and centered near the viewfinder center (contains (0.5, 0.5), area 14%..98%)
+  function isPlausibleDocumentQuad(q) {
+    if (!q || !q.tl || !q.tr || !q.br || !q.bl) return false;
+    const pts = [q.tl, q.tr, q.br, q.bl];
+    for (const p of pts) {
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+      if (p.x < -0.02 || p.x > 1.02 || p.y < -0.02 || p.y > 1.02) return false;
+    }
+    if (!isConvexQuad(q)) return false;
+    const area = quadArea(q);
+    if (area < 0.14 || area > 0.98) return false;
+
+    // Centroid near center + viewfinder center (0.5, 0.5) inside the document
+    const cx = (q.tl.x + q.tr.x + q.br.x + q.bl.x) * 0.25;
+    const cy = (q.tl.y + q.tr.y + q.br.y + q.bl.y) * 0.25;
+    if (cx < 0.20 || cx > 0.80 || cy < 0.20 || cy > 0.80) return false;
+    if (!pointInQuad(0.5, 0.5, q)) return false;
+
+    // Edge lengths & opposite-side ratio (tightened for realistic document perspective)
+    const len = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+    const eTop = len(q.tl, q.tr);
+    const eRight = len(q.tr, q.br);
+    const eBot = len(q.br, q.bl);
+    const eLeft = len(q.bl, q.tl);
+    if (Math.min(eTop, eRight, eBot, eLeft) < 0.18) return false;
+    const hRatio = eTop / eBot;
+    const vRatio = eLeft / eRight;
+    if (hRatio < 0.62 || hRatio > 1.60 || vRatio < 0.62 || vRatio > 1.60) return false;
+
+    // Interior angles roughly rectangular (62° to 118° => |cos(theta)| <= 0.47)
+    for (let i = 0; i < 4; i++) {
+      const prev = pts[(i + 3) & 3], cur = pts[i], next = pts[(i + 1) & 3];
+      const v1x = prev.x - cur.x, v1y = prev.y - cur.y;
+      const v2x = next.x - cur.x, v2y = next.y - cur.y;
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      if (l1 < 1e-6 || l2 < 1e-6) return false;
+      const cos = (v1x * v2x + v1y * v2y) / (l1 * l2);
+      if (Math.abs(cos) > 0.47) return false;
+    }
+    return true;
+  }
+
+  function orderQuad(pts) {
+    // Sort 4 points into consistent [tl, tr, br, bl] order.
+    const cx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4;
+    const cy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4;
+    const sorted = pts.slice().sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+    // Find top-left (minimum x + y) and rotate array so it starts at tl.
+    let best = 0, bestSum = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const s = sorted[i].x + sorted[i].y;
+      if (s < bestSum) { bestSum = s; best = i; }
+    }
+    const rot = [0, 1, 2, 3].map(i => sorted[(best + i) & 3]);
+    return { tl: rot[0], tr: rot[1], br: rot[2], bl: rot[3] };
+  }
+
+  function convexHull(points) {
+    if (points.length <= 3) return points.slice();
+    const pts = points.slice().sort((a, b) => (a.x - b.x) || (a.y - b.y));
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lower = [];
+    for (const p of pts) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+      lower.push(p);
+    }
+    const upper = [];
+    for (let i = pts.length - 1; i >= 0; i--) {
+      const p = pts[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+      upper.push(p);
+    }
+    lower.pop();
+    upper.pop();
+    return lower.concat(upper);
+  }
+
+  // Fit line ax + by + c = 0 (a^2 + b^2 = 1) to a set of 2D points using total least squares (PCA).
+  function fitLine(pts) {
+    if (pts.length < 2) return null;
+    let mx = 0, my = 0;
+    for (const p of pts) { mx += p.x; my += p.y; }
+    mx /= pts.length; my /= pts.length;
+    let sxx = 0, sxy = 0, syy = 0;
+    for (const p of pts) {
+      const dx = p.x - mx, dy = p.y - my;
+      sxx += dx * dx; sxy += dx * dy; syy += dy * dy;
+    }
+    // Normal vector is eigenvector of smallest eigenvalue of covariance matrix.
+    const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    const a = -Math.sin(theta);
+    const b = Math.cos(theta);
+    const c = -(a * mx + b * my);
+    return { a, b, c };
+  }
+
+  function intersectLines(l1, l2) {
+    if (!l1 || !l2) return null;
+    const det = l1.a * l2.b - l2.a * l1.b;
+    if (Math.abs(det) < 1e-6) return null;
+    return {
+      x: (l1.b * l2.c - l2.b * l1.c) / det,
+      y: (l2.a * l1.c - l1.a * l2.c) / det
+    };
+  }
+
+  function distPointToSegment(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    if (len2 < 1e-9) return Math.hypot(p.x - a.x, p.y - a.y);
+    const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0, 1);
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  }
+
+  function fitQuadFromMask(mask, w, h) {
+    const boundary = [];
+    for (let y = 1; y < h - 1; y++) {
+      const row = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const i = row + x;
+        if (!mask[i]) continue;
+        if (!mask[i - 1] || !mask[i + 1] || !mask[i - w] || !mask[i + w]) {
+          boundary.push({ x: x / w, y: y / h });
+        }
+      }
+    }
+    if (boundary.length < 24) return null;
+
+    const hull = convexHull(boundary);
+    if (hull.length < 4) return null;
+
+    // Simplify hull to at most 48 vertices if dense, then find maximum-area inscribed quadrilateral.
+    let verts = hull;
+    if (verts.length > 48) {
+      const step = verts.length / 48;
+      verts = [];
+      for (let i = 0; i < 48; i++) verts.push(hull[Math.floor(i * step)]);
+    }
+    const m = verts.length;
+    const triArea = (a, b, c) => Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) * 0.5;
+
+    let bestArea = 0;
+    let best4 = null;
+    for (let i = 0; i < m; i++) {
+      for (let j = i + 1; j < m; j++) {
+        // Best k in (i, j) and best l in (j, m)
+        let bestK = -1, maxA1 = 0;
+        for (let k = i + 1; k < j; k++) {
+          const a1 = triArea(verts[i], verts[k], verts[j]);
+          if (a1 > maxA1) { maxA1 = a1; bestK = k; }
+        }
+        if (bestK < 0) continue;
+        let bestL = -1, maxA2 = 0;
+        for (let l = j + 1; l < m; l++) {
+          const a2 = triArea(verts[j], verts[l], verts[i]);
+          if (a2 > maxA2) { maxA2 = a2; bestL = l; }
+        }
+        if (bestL < 0) continue;
+        const area = maxA1 + maxA2;
+        if (area > bestArea) {
+          bestArea = area;
+          best4 = [verts[i], verts[bestK], verts[j], verts[bestL]];
+        }
+      }
+    }
+    if (!best4 || bestArea < 0.12) return null;
+
+    const rough = orderQuad(best4);
+    const corners = [rough.tl, rough.tr, rough.br, rough.bl];
+
+    // Refine each of the 4 sides by fitting a straight line to nearby boundary pixels (ignoring rounded corners/fingers).
+    const sideBuckets = [[], [], [], []];
+    for (const p of boundary) {
+      let bestSide = 0, bestD = Infinity;
+      for (let s = 0; s < 4; s++) {
+        const d = distPointToSegment(p, corners[s], corners[(s + 1) & 3]);
+        if (d < bestD) { bestD = d; bestSide = s; }
+      }
+      if (bestD < 0.045) sideBuckets[bestSide].push(p);
+    }
+
+    const lines = sideBuckets.map((pts, s) =>
+      pts.length >= 6 ? fitLine(pts) : fitLine([corners[s], corners[(s + 1) & 3]])
+    );
+    const refined = [
+      intersectLines(lines[3], lines[0]),
+      intersectLines(lines[0], lines[1]),
+      intersectLines(lines[1], lines[2]),
+      intersectLines(lines[2], lines[3])
+    ];
+    if (refined.every(p => p && p.x >= -0.05 && p.x <= 1.05 && p.y >= -0.05 && p.y <= 1.05)) {
+      const clamped = refined.map(p => ({ x: clamp(p.x, 0.01, 0.99), y: clamp(p.y, 0.01, 0.99) }));
+      const q = orderQuad(clamped);
+      if (isPlausibleDocumentQuad(q)) return q;
+    }
+    return isPlausibleDocumentQuad(rough) ? rough : null;
+  }
+
+  // Document corner detector leveraging center-prior paper color consistency:
+  // 1) Downscale RGB & morphologically close to erase dark ink/text inside the page.
+  // 2) Sample the paper's true RGB tone from the central region (ignoring dark text/photos).
+  // 3) Flood-fill connected paper region from center + fill internal holes (e.g. embedded photos).
+  // 4) Fit 4 straight lines to the paper mask's outer boundary & intersect for crisp corners.
+  // 5) Fallback to RGB color-gradient extreme detection if desk color matches paper identically.
+  function detectDocumentCorners(srcWidth, srcHeight, rgba) {
+    if (!srcWidth || !srcHeight || !rgba || rgba.length < srcWidth * srcHeight * 4) {
+      return defaultQuad();
+    }
+    const maxDim = 220;
+    const scale = Math.min(1, maxDim / Math.max(srcWidth, srcHeight));
+    const w = Math.max(24, Math.round(srcWidth * scale));
+    const h = Math.max(24, Math.round(srcHeight * scale));
+    const n = w * h;
+
+    let rBuf = new Uint8Array(n);
+    let gBuf = new Uint8Array(n);
+    let bBuf = new Uint8Array(n);
+    for (let y = 0; y < h; y++) {
+      const sy = Math.min(srcHeight - 1, Math.floor((y + 0.5) / scale));
+      const rowOff = sy * srcWidth;
+      for (let x = 0; x < w; x++) {
+        const sx = Math.min(srcWidth - 1, Math.floor((x + 0.5) / scale));
+        const idx = (rowOff + sx) * 4;
+        const o = y * w + x;
+        rBuf[o] = rgba[idx];
+        gBuf[o] = rgba[idx + 1];
+        bBuf[o] = rgba[idx + 2];
+      }
+    }
+
+    // 3x3 morphological dilate / erode on a single channel to erase printed text while keeping page edges crisp.
+    const morph3x3 = (src, isMax) => {
+      const out = new Uint8Array(n);
+      out.set(src);
+      for (let y = 1; y < h - 1; y++) {
+        const row = y * w;
+        for (let x = 1; x < w - 1; x++) {
+          const i = row + x;
+          let v = src[i];
+          const nb = [
+            src[i - w - 1], src[i - w], src[i - w + 1],
+            src[i - 1], src[i + 1],
+            src[i + w - 1], src[i + w], src[i + w + 1]
+          ];
+          if (isMax) {
+            for (let k = 0; k < 8; k++) if (nb[k] > v) v = nb[k];
+          } else {
+            for (let k = 0; k < 8; k++) if (nb[k] < v) v = nb[k];
+          }
+          out[i] = v;
+        }
+      }
+      return out;
+    };
+    const closeChannel = ch => morph3x3(morph3x3(morph3x3(morph3x3(ch, true), true), false), false);
+    const cr = closeChannel(rBuf);
+    const cg = closeChannel(gBuf);
+    const cb = closeChannel(bBuf);
+
+    // Sample central region (middle 50% x 50%) and pick the 65th–90th luminance percentile as true paper tone.
+    const centerSamples = [];
+    const x0 = Math.floor(w * 0.25), x1 = Math.ceil(w * 0.75);
+    const y0 = Math.floor(h * 0.25), y1 = Math.ceil(h * 0.75);
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const i = y * w + x;
+        const l = 0.299 * cr[i] + 0.587 * cg[i] + 0.114 * cb[i];
+        centerSamples.push({ i, l });
+      }
+    }
+    centerSamples.sort((a, b) => a.l - b.l);
+    const loIdx = Math.floor(centerSamples.length * 0.60);
+    const hiIdx = Math.max(loIdx + 1, Math.floor(centerSamples.length * 0.90));
+    let pr = 0, pg = 0, pb = 0;
+    for (let k = loIdx; k < hiIdx; k++) {
+      const i = centerSamples[k].i;
+      pr += cr[i]; pg += cg[i]; pb += cb[i];
+    }
+    const pCount = hiIdx - loIdx;
+    pr /= pCount; pg /= pCount; pb /= pCount;
+    const pLum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+
+    // Color distance helper: strict on hue/chroma shifts (desk vs paper), gentler on luminance shading.
+    const paperDist = i => {
+      const r = cr[i], g = cg[i], b = cb[i];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const dLum = Math.abs(lum - pLum);
+      const dRG = Math.abs((r - g) - (pr - pg));
+      const dGB = Math.abs((g - b) - (pg - pb));
+      const dRB = Math.abs((r - b) - (pr - pb));
+      const dChroma = (dRG + dGB + dRB) / 3;
+      return dLum * 0.72 + dChroma * 1.65;
+    };
+
+    // Measure distance of outer frame border pixels from paper tone to set an adaptive threshold.
+    const borderDists = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (x < 3 || x >= w - 3 || y < 3 || y >= h - 3) {
+          borderDists.push(paperDist(y * w + x));
+        }
+      }
+    }
+    borderDists.sort((a, b) => a - b);
+    const borderMed = borderDists[Math.floor(borderDists.length * 0.5)] || 45;
+
+    // Try paper-color region growing if there is meaningful color/luminance separation from the border.
+    if (borderMed > 14) {
+      const thresh = clamp(borderMed * 0.52, 20, 56);
+      const mask = new Uint8Array(n);
+      const queue = new Int32Array(n);
+      let head = 0, tail = 0;
+
+      // Seed BFS from center pixels close to the sampled paper tone.
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = y * w + x;
+          if (!mask[i] && paperDist(i) <= thresh * 0.8) {
+            mask[i] = 1;
+            queue[tail++] = i;
+          }
+        }
+      }
+      while (head < tail) {
+        const cur = queue[head++];
+        const cx = cur % w, cy = (cur / w) | 0;
+        const nbs = [
+          cx > 0 ? cur - 1 : -1,
+          cx + 1 < w ? cur + 1 : -1,
+          cy > 0 ? cur - w : -1,
+          cy + 1 < h ? cur + w : -1
+        ];
+        for (let k = 0; k < 4; k++) {
+          const nb = nbs[k];
+          if (nb >= 0 && !mask[nb] && paperDist(nb) <= thresh) {
+            mask[nb] = 1;
+            queue[tail++] = nb;
+          }
+        }
+      }
+
+      // Hole fill: flood-fill background from the 4 outer edges so dark photos/illustrations inside the page are filled in.
+      const bg = new Uint8Array(n);
+      head = 0; tail = 0;
+      const pushBg = idx => { if (!mask[idx] && !bg[idx]) { bg[idx] = 1; queue[tail++] = idx; } };
+      for (let x = 0; x < w; x++) { pushBg(x); pushBg((h - 1) * w + x); }
+      for (let y = 0; y < h; y++) { pushBg(y * w); pushBg(y * w + (w - 1)); }
+      while (head < tail) {
+        const cur = queue[head++];
+        const cx = cur % w, cy = (cur / w) | 0;
+        if (cx > 0) pushBg(cur - 1);
+        if (cx + 1 < w) pushBg(cur + 1);
+        if (cy > 0) pushBg(cur - w);
+        if (cy + 1 < h) pushBg(cur + w);
+      }
+
+      let paperPixels = 0;
+      for (let i = 0; i < n; i++) {
+        if (!bg[i]) { mask[i] = 1; paperPixels++; }
+      }
+      const coverage = paperPixels / n;
+      if (coverage >= 0.14 && coverage <= 0.94) {
+        const fitted = fitQuadFromMask(mask, w, h);
+        if (fitted) return fitted;
+      }
+    }
+
+    // Fallback: RGB color-gradient edge detection (for white paper on an identical white table).
+    const grad = new Float32Array(n);
+    let maxGrad = 0;
+    for (let y = 2; y < h - 2; y++) {
+      for (let x = 2; x < w - 2; x++) {
+        const i = y * w + x;
+        const gCh = ch => {
+          const gx = -ch[i - w - 1] + ch[i - w + 1] - 2 * ch[i - 1] + 2 * ch[i + 1] - ch[i + w - 1] + ch[i + w + 1];
+          const gy = -ch[i - w - 1] - 2 * ch[i - w] - ch[i - w + 1] + ch[i + w - 1] + 2 * ch[i + w] + ch[i + w + 1];
+          return Math.hypot(gx, gy);
+        };
+        const mag = Math.max(gCh(cr), gCh(cg), gCh(cb));
+        grad[i] = mag;
+        if (mag > maxGrad) maxGrad = mag;
+      }
+    }
+    if (maxGrad < 25) return defaultQuad();
+
+    const edgeCut = maxGrad * 0.28;
+    const pts = [];
+    for (let y = 3; y < h - 3; y++) {
+      for (let x = 3; x < w - 3; x++) {
+        if (grad[y * w + x] >= edgeCut) pts.push({ x: x / w, y: y / h });
+      }
+    }
+    if (pts.length < 24) return defaultQuad();
+
+    const hull = convexHull(pts);
+    if (hull.length >= 4) {
+      const score = fn => {
+        const arr = hull.map(p => ({ p, s: fn(p.x, p.y) }));
+        arr.sort((a, b) => a.s - b.s);
+        return arr[0].p;
+      };
+      const candidate = {
+        tl: { x: clamp(score((x, y) => x + y).x, 0.02, 0.98), y: clamp(score((x, y) => x + y).y, 0.02, 0.98) },
+        tr: { x: clamp(score((x, y) => (1 - x) + y).x, 0.02, 0.98), y: clamp(score((x, y) => (1 - x) + y).y, 0.02, 0.98) },
+        br: { x: clamp(score((x, y) => (1 - x) + (1 - y)).x, 0.02, 0.98), y: clamp(score((x, y) => (1 - x) + (1 - y)).y, 0.02, 0.98) },
+        bl: { x: clamp(score((x, y) => x + (1 - y)).x, 0.02, 0.98), y: clamp(score((x, y) => x + (1 - y)).y, 0.02, 0.98) }
+      };
+      if (isPlausibleDocumentQuad(candidate)) return candidate;
+    }
+    return defaultQuad();
+  }
+
+  // Solve 8x8 linear system for homography mapping unit square [0,1]^2 -> source pixels.
+  function solveHomography(dstPts) {
+    // dstPts = [tl, tr, br, bl] in source pixel coordinates
+    const unit = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const A = [];
+    const b = [];
+    for (let i = 0; i < 4; i++) {
+      const [u, v] = unit[i];
+      const { x, y } = dstPts[i];
+      A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]);
+      b.push(x);
+      A.push([0, 0, 0, u, v, 1, -u * y, -v * y]);
+      b.push(y);
+    }
+    // Gaussian elimination with partial pivoting
+    const n = 8;
+    for (let col = 0; col < n; col++) {
+      let pivot = col;
+      for (let row = col + 1; row < n; row++) {
+        if (Math.abs(A[row][col]) > Math.abs(A[pivot][col])) pivot = row;
+      }
+      [A[col], A[pivot]] = [A[pivot], A[col]];
+      [b[col], b[pivot]] = [b[pivot], b[col]];
+      const diag = A[col][col] || 1e-12;
+      for (let j = col; j < n; j++) A[col][j] /= diag;
+      b[col] /= diag;
+      for (let row = 0; row < n; row++) {
+        if (row === col) continue;
+        const f = A[row][col];
+        for (let j = col; j < n; j++) A[row][j] -= f * A[col][j];
+        b[row] -= f * b[col];
+      }
+    }
+    return [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], 1];
+  }
+
+  function quadBezierArcLength(p0, ctrl, p2) {
+    let len = 0;
+    let px = p0.x, py = p0.y;
+    const steps = 12;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const x = mt * mt * p0.x + 2 * mt * t * ctrl.x + t * t * p2.x;
+      const y = mt * mt * p0.y + 2 * mt * t * ctrl.y + t * t * p2.y;
+      len += Math.hypot(x - px, y - py);
+      px = x; py = y;
+    }
+    return len;
+  }
+
+  function estimateOutputSize(srcWidth, srcHeight, quad, curveMidpoints, maxLongEdge = 2000) {
+    const px = p => ({ x: p.x * srcWidth, y: p.y * srcHeight });
+    const tl = px(quad.tl), tr = px(quad.tr), br = px(quad.br), bl = px(quad.bl);
+    let topLen, botLen, leftLen, rightLen;
+    if (curveMidpoints) {
+      const mT = px(curveMidpoints.top), mR = px(curveMidpoints.right);
+      const mB = px(curveMidpoints.bottom), mL = px(curveMidpoints.left);
+      const cT = { x: 2 * mT.x - 0.5 * (tl.x + tr.x), y: 2 * mT.y - 0.5 * (tl.y + tr.y) };
+      const cR = { x: 2 * mR.x - 0.5 * (tr.x + br.x), y: 2 * mR.y - 0.5 * (tr.y + br.y) };
+      const cB = { x: 2 * mB.x - 0.5 * (bl.x + br.x), y: 2 * mB.y - 0.5 * (bl.y + br.y) };
+      const cL = { x: 2 * mL.x - 0.5 * (tl.x + bl.x), y: 2 * mL.y - 0.5 * (tl.y + bl.y) };
+      topLen = quadBezierArcLength(tl, cT, tr);
+      botLen = quadBezierArcLength(bl, cB, br);
+      leftLen = quadBezierArcLength(tl, cL, bl);
+      rightLen = quadBezierArcLength(tr, cR, br);
+    } else {
+      topLen = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+      botLen = Math.hypot(br.x - bl.x, br.y - bl.y);
+      leftLen = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+      rightLen = Math.hypot(br.x - tr.x, br.y - tr.y);
+    }
+    let outW = Math.max(64, Math.round(Math.max(topLen, botLen)));
+    let outH = Math.max(64, Math.round(Math.max(leftLen, rightLen)));
+    const longEdge = Math.max(outW, outH);
+    if (longEdge > maxLongEdge) {
+      const s = maxLongEdge / longEdge;
+      outW = Math.max(64, Math.round(outW * s));
+      outH = Math.max(64, Math.round(outH * s));
+    }
+    return { width: outW, height: outH };
+  }
+
+  // Warp source RGBA buffer into a flattened output RGBA buffer.
+  // Uses exact 3x3 homography for flat quads, and 4-edge quadratic Bézier Coons patch for curved pages.
+  function warpDocumentPixels(srcRgba, srcW, srcH, quad, curveMidpoints, outW, outH) {
+    const dst = new Uint8ClampedArray(outW * outH * 4);
+    const px = p => ({ x: p.x * (srcW - 1), y: p.y * (srcH - 1) });
+    const tl = px(quad.tl), tr = px(quad.tr), br = px(quad.br), bl = px(quad.bl);
+    const invW = outW > 1 ? 1 / (outW - 1) : 0;
+    const invH = outH > 1 ? 1 / (outH - 1) : 0;
+
+    if (!curveMidpoints) {
+      const H = solveHomography([tl, tr, br, bl]);
+      for (let y = 0; y < outH; y++) {
+        const v = y * invH;
+        const rowOff = y * outW * 4;
+        for (let x = 0; x < outW; x++) {
+          const u = x * invW;
+          const denom = H[6] * u + H[7] * v + H[8];
+          const sx = (H[0] * u + H[1] * v + H[2]) / denom;
+          const sy = (H[3] * u + H[4] * v + H[5]) / denom;
+          sampleBilinear(srcRgba, srcW, srcH, sx, sy, dst, rowOff + x * 4);
+        }
+      }
+      return dst;
+    }
+
+    // 4-edge curved Coons patch: convert handle midpoints (t=0.5) to quadratic Bézier control points.
+    const mT = px(curveMidpoints.top), mR = px(curveMidpoints.right);
+    const mB = px(curveMidpoints.bottom), mL = px(curveMidpoints.left);
+    const cT = { x: 2 * mT.x - 0.5 * (tl.x + tr.x), y: 2 * mT.y - 0.5 * (tl.y + tr.y) };
+    const cR = { x: 2 * mR.x - 0.5 * (tr.x + br.x), y: 2 * mR.y - 0.5 * (tr.y + br.y) };
+    const cB = { x: 2 * mB.x - 0.5 * (bl.x + br.x), y: 2 * mB.y - 0.5 * (bl.y + br.y) };
+    const cL = { x: 2 * mL.x - 0.5 * (tl.x + bl.x), y: 2 * mL.y - 0.5 * (tl.y + bl.y) };
+
+    // Precompute top & bottom curves along u to avoid redundant work in inner loop.
+    const topX = new Float32Array(outW), topY = new Float32Array(outW);
+    const botX = new Float32Array(outW), botY = new Float32Array(outW);
+    for (let x = 0; x < outW; x++) {
+      const u = x * invW, mu = 1 - u;
+      const w0 = mu * mu, w1 = 2 * mu * u, w2 = u * u;
+      topX[x] = w0 * tl.x + w1 * cT.x + w2 * tr.x;
+      topY[x] = w0 * tl.y + w1 * cT.y + w2 * tr.y;
+      botX[x] = w0 * bl.x + w1 * cB.x + w2 * br.x;
+      botY[x] = w0 * bl.y + w1 * cB.y + w2 * br.y;
+    }
+
+    for (let y = 0; y < outH; y++) {
+      const v = y * invH, mv = 1 - v;
+      const v0 = mv * mv, v1 = 2 * mv * v, v2 = v * v;
+      const lx = v0 * tl.x + v1 * cL.x + v2 * bl.x;
+      const ly = v0 * tl.y + v1 * cL.y + v2 * bl.y;
+      const rx = v0 * tr.x + v1 * cR.x + v2 * br.x;
+      const ry = v0 * tr.y + v1 * cR.y + v2 * br.y;
+      const rowOff = y * outW * 4;
+
+      for (let x = 0; x < outW; x++) {
+        const u = x * invW, mu = 1 - u;
+        const blinX = mu * mv * tl.x + u * mv * tr.x + mu * v * bl.x + u * v * br.x;
+        const blinY = mu * mv * tl.y + u * mv * tr.y + mu * v * bl.y + u * v * br.y;
+        const sx = mv * topX[x] + v * botX[x] + mu * lx + u * rx - blinX;
+        const sy = mv * topY[x] + v * botY[x] + mu * ly + u * ry - blinY;
+        sampleBilinear(srcRgba, srcW, srcH, sx, sy, dst, rowOff + x * 4);
+      }
+    }
+    return dst;
+  }
+
+  function sampleBilinear(src, w, h, sx, sy, dst, outIdx) {
+    const cx = clamp(sx, 0, w - 1);
+    const cy = clamp(sy, 0, h - 1);
+    const x0 = cx | 0, y0 = cy | 0;
+    const x1 = x0 + 1 < w ? x0 + 1 : x0;
+    const y1 = y0 + 1 < h ? y0 + 1 : y0;
+    const fx = cx - x0, fy = cy - y0;
+    const w00 = (1 - fx) * (1 - fy);
+    const w10 = fx * (1 - fy);
+    const w01 = (1 - fx) * fy;
+    const w11 = fx * fy;
+    const i00 = (y0 * w + x0) * 4;
+    const i10 = (y0 * w + x1) * 4;
+    const i01 = (y1 * w + x0) * 4;
+    const i11 = (y1 * w + x1) * 4;
+    dst[outIdx] = clampByte(src[i00] * w00 + src[i10] * w10 + src[i01] * w01 + src[i11] * w11);
+    dst[outIdx + 1] = clampByte(src[i00 + 1] * w00 + src[i10 + 1] * w10 + src[i01 + 1] * w01 + src[i11 + 1] * w11);
+    dst[outIdx + 2] = clampByte(src[i00 + 2] * w00 + src[i10 + 2] * w10 + src[i01 + 2] * w01 + src[i11 + 2] * w11);
+    dst[outIdx + 3] = 255;
+  }
+
+  // Fast local paper illumination estimator: downscale + morphological bright-envelope + separable blur.
+  // Removes hand/phone shadows while preserving crisp text and colored stamps.
+  function estimateBackground(rgba, w, h) {
+    const scale = Math.min(1, 96 / Math.max(w, h));
+    const bw = Math.max(8, Math.round(w * scale));
+    const bh = Math.max(8, Math.round(h * scale));
+    const bgR = new Float32Array(bw * bh);
+    const bgG = new Float32Array(bw * bh);
+    const bgB = new Float32Array(bw * bh);
+
+    // For each coarse cell, take the upper-quartile (80th percentile proxy: max of 5 samples) to ignore dark ink.
+    for (let y = 0; y < bh; y++) {
+      const yStart = Math.floor((y * h) / bh);
+      const yEnd = Math.max(yStart + 1, Math.floor(((y + 1) * h) / bh));
+      for (let x = 0; x < bw; x++) {
+        const xStart = Math.floor((x * w) / bw);
+        const xEnd = Math.max(xStart + 1, Math.floor(((x + 1) * w) / bw));
+        let bestL = -1, br = 220, bg = 220, bb = 220;
+        const stepY = Math.max(1, Math.floor((yEnd - yStart) / 3));
+        const stepX = Math.max(1, Math.floor((xEnd - xStart) / 3));
+        for (let sy = yStart; sy < yEnd; sy += stepY) {
+          for (let sx = xStart; sx < xEnd; sx += stepX) {
+            const idx = (sy * w + sx) * 4;
+            const r = rgba[idx], g = rgba[idx + 1], b = rgba[idx + 2];
+            const l = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (l > bestL) { bestL = l; br = r; bg = g; bb = b; }
+          }
+        }
+        const i = y * bw + x;
+        bgR[i] = br; bgG[i] = bg; bgB[i] = bb;
+      }
+    }
+
+    // Two passes of separable box blur (radius 3) for smooth illumination surface.
+    const blur = (buf) => {
+      const tmp = new Float32Array(bw * bh);
+      const rad = 3;
+      for (let pass = 0; pass < 2; pass++) {
+        for (let y = 0; y < bh; y++) {
+          for (let x = 0; x < bw; x++) {
+            let sum = 0, cnt = 0;
+            for (let k = -rad; k <= rad; k++) {
+              const xx = clamp(x + k, 0, bw - 1);
+              sum += buf[y * bw + xx]; cnt++;
+            }
+            tmp[y * bw + x] = sum / cnt;
+          }
+        }
+        for (let y = 0; y < bh; y++) {
+          for (let x = 0; x < bw; x++) {
+            let sum = 0, cnt = 0;
+            for (let k = -rad; k <= rad; k++) {
+              const yy = clamp(y + k, 0, bh - 1);
+              sum += tmp[yy * bw + x]; cnt++;
+            }
+            buf[y * bw + x] = sum / cnt;
+          }
+        }
+      }
+    };
+    blur(bgR); blur(bgG); blur(bgB);
+    return { bw, bh, bgR, bgG, bgB };
+  }
+
+  function sampleBg(buf, bw, bh, u, v) {
+    const fx = clamp(u * (bw - 1), 0, bw - 1);
+    const fy = clamp(v * (bh - 1), 0, bh - 1);
+    const x0 = fx | 0, y0 = fy | 0;
+    const x1 = x0 + 1 < bw ? x0 + 1 : x0;
+    const y1 = y0 + 1 < bh ? y0 + 1 : y0;
+    const tx = fx - x0, ty = fy - y0;
+    const a = buf[y0 * bw + x0] * (1 - tx) + buf[y0 * bw + x1] * tx;
+    const b = buf[y1 * bw + x0] * (1 - tx) + buf[y1 * bw + x1] * tx;
+    return a * (1 - ty) + b * ty;
+  }
+
+  // Apply one of 3 document modes ('original' | 'clear' | 'bw') + brightness (-50..+50).
+  function applyDocumentFilter(srcRgba, w, h, mode, brightness = 0, cachedBg = null) {
+    const out = new Uint8ClampedArray(srcRgba.length);
+    const bShift = clamp(Number(brightness) || 0, -50, 50);
+
+    if (mode === 'original') {
+      if (bShift === 0) {
+        out.set(srcRgba);
+        return out;
+      }
+      const gamma = Math.pow(2, -bShift / 65);
+      const offset = bShift * 0.7;
+      const lut = new Uint8ClampedArray(256);
+      for (let i = 0; i < 256; i++) {
+        lut[i] = clampByte(Math.pow(i / 255, gamma) * 255 + offset);
+      }
+      for (let i = 0; i < srcRgba.length; i += 4) {
+        out[i] = lut[srcRgba[i]];
+        out[i + 1] = lut[srcRgba[i + 1]];
+        out[i + 2] = lut[srcRgba[i + 2]];
+        out[i + 3] = 255;
+      }
+      return out;
+    }
+
+    const bg = cachedBg || estimateBackground(srcRgba, w, h);
+    const invW = w > 1 ? 1 / (w - 1) : 0;
+    const invH = h > 1 ? 1 / (h - 1) : 0;
+
+    if (mode === 'clear') {
+      // Normalize by local paper illumination, whiten paper background, crisp ink, keep color stamps.
+      const whiteClip = clamp(0.92 - bShift * 0.0028, 0.72, 1.04);
+      const blackFloor = clamp(0.10 - bShift * 0.0014, 0.0, 0.24);
+      const span = Math.max(0.25, whiteClip - blackFloor);
+      for (let y = 0; y < h; y++) {
+        const v = y * invH;
+        for (let x = 0; x < w; x++) {
+          const u = x * invW;
+          const idx = (y * w + x) * 4;
+          const rBg = Math.max(40, sampleBg(bg.bgR, bg.bw, bg.bh, u, v));
+          const gBg = Math.max(40, sampleBg(bg.bgG, bg.bw, bg.bh, u, v));
+          const bBg = Math.max(40, sampleBg(bg.bgB, bg.bw, bg.bh, u, v));
+          const nr = srcRgba[idx] / rBg;
+          const ng = srcRgba[idx + 1] / gBg;
+          const nb = srcRgba[idx + 2] / bBg;
+          const cr = clamp((nr - blackFloor) / span, 0, 1);
+          const cg = clamp((ng - blackFloor) / span, 0, 1);
+          const cb = clamp((nb - blackFloor) / span, 0, 1);
+          // Gentle contrast S-curve on shadows to make fine text pop without harsh clipping.
+          out[idx] = clampByte(Math.pow(cr, 1.12) * 255);
+          out[idx + 1] = clampByte(Math.pow(cg, 1.12) * 255);
+          out[idx + 2] = clampByte(Math.pow(cb, 1.12) * 255);
+          out[idx + 3] = 255;
+        }
+      }
+      return out;
+    }
+
+    // 'bw': Crisp soft-threshold monochrome for printing/messaging.
+    const cutoff = clamp(0.76 - bShift * 0.0038, 0.50, 0.94);
+    const low = Math.max(0.08, cutoff - 0.28);
+    const range = Math.max(0.12, cutoff - low);
+    for (let y = 0; y < h; y++) {
+      const v = y * invH;
+      for (let x = 0; x < w; x++) {
+        const u = x * invW;
+        const idx = (y * w + x) * 4;
+        const rBg = Math.max(40, sampleBg(bg.bgR, bg.bw, bg.bh, u, v));
+        const gBg = Math.max(40, sampleBg(bg.bgG, bg.bw, bg.bh, u, v));
+        const bBg = Math.max(40, sampleBg(bg.bgB, bg.bw, bg.bh, u, v));
+        const lum = 0.299 * (srcRgba[idx] / rBg) +
+                    0.587 * (srcRgba[idx + 1] / gBg) +
+                    0.114 * (srcRgba[idx + 2] / bBg);
+        const t = clamp((lum - low) / range, 0, 1);
+        // Smoothstep for clean anti-aliased text strokes.
+        const s = t * t * (3 - 2 * t);
+        const val = clampByte(14 + s * 241);
+        out[idx] = val;
+        out[idx + 1] = val;
+        out[idx + 2] = val;
+        out[idx + 3] = 255;
+      }
+    }
+    return out;
+  }
+
+  // Insert a minimal, valid EXIF APP1 segment into a JPEG byte array with fixed search keyword.
+  function injectDocCamExif(jpegBytes, opts = {}) {
+    if (!(jpegBytes instanceof Uint8Array) || jpegBytes.length < 4 ||
+        jpegBytes[0] !== 0xff || jpegBytes[1] !== 0xd8) {
+      return jpegBytes;
+    }
+    const enc = str => {
+      const arr = new Uint8Array(str.length + 1);
+      for (let i = 0; i < str.length; i++) arr[i] = str.charCodeAt(i) & 0x7f;
+      return arr;
+    };
+    const now = opts.date instanceof Date ? opts.date : new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const dateStr = `${now.getFullYear()}:${pad(now.getMonth() + 1)}:${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const descBytes = enc(opts.description || 'DocCam');
+    const softBytes = enc(opts.software || 'DocCam by TaiOne');
+    const dtBytes = enc(dateStr);
+
+    // Big-endian TIFF header ("MM" 0x002A, IFD0 at offset 8) + 3 ASCII entries + next-IFD 0.
+    const numEntries = 3;
+    const ifdStart = 8;
+    const ifdSize = 2 + numEntries * 12 + 4;
+    const valStart = ifdStart + ifdSize;
+    const totalTiff = valStart + descBytes.length + softBytes.length + dtBytes.length;
+
+    const app1PayloadLen = 6 + totalTiff; // "Exif\0\0" + TIFF
+    const segLen = 2 + app1PayloadLen;
+    const seg = new Uint8Array(2 + segLen);
+    const dv = new DataView(seg.buffer);
+
+    seg[0] = 0xff; seg[1] = 0xe1; // APP1
+    dv.setUint16(2, segLen, false);
+    // "Exif\0\0"
+    seg[4] = 0x45; seg[5] = 0x78; seg[6] = 0x69; seg[7] = 0x66; seg[8] = 0x00; seg[9] = 0x00;
+
+    const tiff = 10;
+    seg[tiff] = 0x4d; seg[tiff + 1] = 0x4d; // 'MM' big-endian
+    dv.setUint16(tiff + 2, 0x002a, false);
+    dv.setUint32(tiff + 4, ifdStart, false);
+    dv.setUint16(tiff + ifdStart, numEntries, false);
+
+    let entryPos = tiff + ifdStart + 2;
+    let dataOffset = valStart;
+    const writeAsciiEntry = (tag, bytes) => {
+      dv.setUint16(entryPos, tag, false);
+      dv.setUint16(entryPos + 2, 2, false); // ASCII
+      dv.setUint32(entryPos + 4, bytes.length, false);
+      if (bytes.length <= 4) {
+        for (let i = 0; i < bytes.length; i++) seg[entryPos + 8 + i] = bytes[i];
+      } else {
+        dv.setUint32(entryPos + 8, dataOffset, false);
+        seg.set(bytes, tiff + dataOffset);
+        dataOffset += bytes.length;
+      }
+      entryPos += 12;
+    };
+
+    writeAsciiEntry(0x010e, descBytes); // ImageDescription
+    writeAsciiEntry(0x0131, softBytes); // Software
+    writeAsciiEntry(0x0132, dtBytes);   // DateTime
+    dv.setUint32(entryPos, 0, false);   // Next IFD = 0
+
+    // Combine SOI + new APP1 + remainder of original JPEG.
+    const out = new Uint8Array(2 + seg.length + (jpegBytes.length - 2));
+    out[0] = 0xff; out[1] = 0xd8;
+    out.set(seg, 2);
+    out.set(jpegBytes.subarray(2), 2 + seg.length);
+    return out;
+  }
+
+  function formatDocFilename(date = new Date()) {
+    const pad = n => String(n).padStart(2, '0');
+    return `doc-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.jpg`;
+  }
+
+  return {
+    defaultQuad,
+    defaultCurveMidpoints,
+    quadArea,
+    isConvexQuad,
+    isPlausibleDocumentQuad,
+    orderQuad,
+    detectDocumentCorners,
+    estimateOutputSize,
+    warpDocumentPixels,
+    estimateBackground,
+    applyDocumentFilter,
+    injectDocCamExif,
+    formatDocFilename
+  };
+})();
+
+if (typeof module === 'object') module.exports = DocImaging;
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const langKey = 'doc-cam.language';
+const modeKey = 'doc-cam.filterMode';
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const appEl = el('app');
+
+// R037: Recognize listing entry parameter and strip it cleanly.
+if (location.protocol !== 'file:') {
+  const cleanUrl = new URL(location.href);
+  if (cleanUrl.searchParams.has('from')) {
+    cleanUrl.searchParams.delete('from');
+    history.replaceState(history.state, '', cleanUrl);
+  }
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:doc-cam:v001:' + langKey)); } catch {}
+el('version').textContent = RELEASE;
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+let currentStage = 'camera'; // 'camera' | 'crop' | 'review'
+let currentFilter = 'clear';
+try {
+  const savedMode = localStorage.getItem('archive:doc-cam:v001:' + modeKey);
+  if (savedMode === 'original' || savedMode === 'clear' || savedMode === 'bw') {
+    currentFilter = savedMode;
+  }
+} catch {}
+
+let currentBrightness = 0; // Always resets to 0 on every new capture/import.
+let stream = null;
+let videoTrack = null;
+let torchOn = false;
+let deferredInstallPrompt = null;
+
+// Captured source image (canvas) and geometry state
+let srcCanvas = null;
+let quad = DocImaging.defaultQuad();
+let curveMode = false;
+let curveMids = DocImaging.defaultCurveMidpoints(quad);
+let activeHandle = null; // { type: 'corner'|'curve', key: string }
+let cropRect = { x: 0, y: 0, w: 1, h: 1 };
+
+// Warped base pixels (before filter/brightness) for instant filter switching
+let warpedWidth = 0;
+let warpedHeight = 0;
+let warpedBaseRgba = null;
+let warpedBgCache = null;
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code] || messages.en;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appTitle;
+  const appleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+  if (appleMeta) appleMeta.setAttribute('content', t.appTitle);
+
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) {
+    if (el(id)) el(id).setAttribute('aria-label', t[id]);
+  }
+  if (el('pickFileBtn')) el('pickFileBtn').setAttribute('aria-label', t.choosePhoto);
+  if (el('shutterBtn')) el('shutterBtn').setAttribute('aria-label', t.takePhoto);
+  if (el('torchBtn')) el('torchBtn').setAttribute('aria-label', t.flashlight);
+  if (el('brightnessReset')) el('brightnessReset').setAttribute('title', t.resetBrightness);
+
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const val = t[node.dataset.text];
+    if (val !== undefined) node.textContent = val;
+  }
+
+  // R035 Siri & Gemini localized dynamic phrases
+  const siriName = t.shortcutName || t.appTitle;
+  const phrase = t.useShortcut.replace('{name}', siriName);
+  if (el('siriIntro')) el('siriIntro').textContent = t.siriIntro.replace('{phrase}', phrase);
+  if (el('siriStep1Body')) el('siriStep1Body').textContent = t.siriStep1Body;
+  if (el('siriStep2Body')) el('siriStep2Body').textContent = t.siriStep2Body.replace('{name}', siriName);
+  if (el('siriStep3Body')) el('siriStep3Body').textContent = t.siriStep3Body.replace('{phrase}', phrase);
+  if (el('geminiHint')) el('geminiHint').textContent = t.useGemini.replace('{name}', t.appTitle);
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem('archive:doc-cam:v001:' + langKey, choice);
+    else localStorage.removeItem('archive:doc-cam:v001:' + langKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+el('help').onclick = () => dialog.showModal();
+translate();
+
+// Android install prompt support
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  const btn = el('installApp');
+  if (btn) btn.hidden = false;
+});
+if (el('installApp')) {
+  el('installApp').onclick = async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try { await deferredInstallPrompt.userChoice; } catch {}
+    deferredInstallPrompt = null;
+    el('installApp').hidden = true;
+  };
+}
+
+// Copy Siri target URL helper
+if (el('copySiriUrl')) {
+  el('copySiriUrl').onclick = async () => {
+    const urlText = el('siriTargetUrl').textContent;
+    const status = el('siriCopyStatus');
+    try {
+      await navigator.clipboard.writeText(urlText);
+      status.textContent = (messages[currentLang()] || messages.en).copied;
+      status.hidden = false;
+      setTimeout(() => { status.hidden = true; }, 2200);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(el('siriTargetUrl'));
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  };
+}
+
+// Stage navigation
+function setStage(stage) {
+  currentStage = stage;
+  appEl.dataset.stage = stage;
+  document.querySelector('.stage-camera').hidden = stage !== 'camera';
+  document.querySelector('.stage-crop').hidden = stage !== 'crop';
+  document.querySelector('.stage-review').hidden = stage !== 'review';
+
+  if (stage === 'camera') {
+    startCamera();
+  } else {
+    stopCamera();
+  }
+  if (stage === 'crop') {
+    requestAnimationFrame(() => drawCropCanvas());
+  }
+}
+
+// ---------------- Stage 1: Camera ----------------
+async function startCamera() {
+  const video = el('viewfinder');
+  const fallback = el('cameraFallback');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    fallback.hidden = false;
+    el('shutterBtn').disabled = true;
+    return;
+  }
+  if (stream) {
+    fallback.hidden = true;
+    el('shutterBtn').disabled = false;
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 2560 },
+        height: { ideal: 1920 }
+      },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+    fallback.hidden = true;
+    el('shutterBtn').disabled = false;
+    videoTrack = stream.getVideoTracks()[0] || null;
+    updateTorchSupport();
+  } catch {
+    fallback.hidden = false;
+    el('shutterBtn').disabled = true;
+    updateTorchSupport();
+  }
+}
+
+function stopCamera() {
+  torchOn = false;
+  if (stream) {
+    for (const track of stream.getTracks()) track.stop();
+    stream = null;
+    videoTrack = null;
+  }
+  const video = el('viewfinder');
+  if (video) video.srcObject = null;
+  updateTorchSupport();
+}
+
+function updateTorchSupport() {
+  const btn = el('torchBtn');
+  const spacer = el('torchSpacer');
+  let supported = false;
+  try {
+    const caps = videoTrack?.getCapabilities?.();
+    supported = Boolean(caps && caps.torch);
+  } catch {}
+  btn.hidden = !supported;
+  spacer.hidden = supported;
+  btn.setAttribute('aria-pressed', String(torchOn));
+}
+
+el('torchBtn').onclick = async () => {
+  if (!videoTrack) return;
+  torchOn = !torchOn;
+  try {
+    await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+  } catch {
+    torchOn = false;
+  }
+  el('torchBtn').setAttribute('aria-pressed', String(torchOn));
+};
+
+el('retryCameraBtn').onclick = () => startCamera();
+
+function openFilePicker() {
+  const input = el('fileInput');
+  input.value = '';
+  input.click();
+}
+el('pickFileBtn').onclick = openFilePicker;
+el('fallbackPickBtn').onclick = openFilePicker;
+
+el('fileInput').onchange = () => {
+  const file = el('fileInput').files?.[0];
+  if (file) loadImageFile(file);
+};
+
+// Desktop drag-and-drop image support
+const dropZone = el('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const file = e.dataTransfer?.files?.[0];
+  if (file && file.type.startsWith('image/')) loadImageFile(file);
+});
+
+function captureFromVideo() {
+  const video = el('viewfinder');
+  if (!video || !video.videoWidth || !video.videoHeight) return;
+  const flash = el('shutterFlash');
+  flash.classList.add('flash');
+  requestAnimationFrame(() => flash.classList.remove('flash'));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(video, 0, 0);
+  acceptSourceCanvas(canvas);
+}
+el('shutterBtn').onclick = captureFromVideo;
+
+function loadImageFile(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    const maxSide = 2600;
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if (Math.max(w, h) > maxSide) {
+      const s = maxSide / Math.max(w, h);
+      w = Math.round(w * s);
+      h = Math.round(h * s);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, w, h);
+    acceptSourceCanvas(canvas);
+  };
+  img.onerror = () => URL.revokeObjectURL(url);
+  img.setAttribute('src', url);
+}
+
+async function acceptSourceCanvas(canvas) {
+  srcCanvas = canvas;
+  const ctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+  const imgData = ctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
+
+  // Instant pure-JS fallback quad first so Stage 2 appears with zero lag.
+  quad = DocImaging.detectDocumentCorners(srcCanvas.width, srcCanvas.height, imgData.data);
+  curveMode = false;
+  curveMids = DocImaging.defaultCurveMidpoints(quad);
+  el('curveToggle').setAttribute('aria-pressed', 'false');
+
+  // Reset brightness to 0 on every new capture/import (anti-overexposure guard).
+  currentBrightness = 0;
+  el('brightness').value = '0';
+  el('brightnessReset').textContent = '0';
+
+  setStage('crop');
+
+  // Refine with on-device DocAligner AI model (if available and user hasn't started dragging).
+  if (typeof DocAIDetector !== 'undefined') {
+    const tokenCanvas = canvas;
+    const aiQuad = await DocAIDetector.detect(tokenCanvas);
+    if (aiQuad && srcCanvas === tokenCanvas && currentStage === 'crop' && !activeHandle) {
+      quad = aiQuad;
+      curveMids = DocImaging.defaultCurveMidpoints(quad);
+      drawCropCanvas();
+    }
+  }
+}
+
+// ---------------- Stage 2: 4-Corner & 4-Edge Curve Crop ----------------
+const cropCanvas = el('cropCanvas');
+const loupeCanvas = el('loupeCanvas');
+
+function normToCanvas(p) {
+  return {
+    x: cropRect.x + p.x * cropRect.w,
+    y: cropRect.y + p.y * cropRect.h
+  };
+}
+
+function canvasToNorm(cx, cy) {
+  return {
+    x: Math.max(0, Math.min(1, (cx - cropRect.x) / cropRect.w)),
+    y: Math.max(0, Math.min(1, (cy - cropRect.y) / cropRect.h))
+  };
+}
+
+function bezierCtrlFromMid(p0, mid, p2) {
+  return {
+    x: 2 * mid.x - 0.5 * (p0.x + p2.x),
+    y: 2 * mid.y - 0.5 * (p0.y + p2.y)
+  };
+}
+
+function drawCropCanvas() {
+  if (!srcCanvas) return;
+  const stage = el('cropStage');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = Math.max(1, Math.floor(stage.clientWidth));
+  const ch = Math.max(1, Math.floor(stage.clientHeight));
+  if (cropCanvas.width !== Math.floor(cw * dpr) || cropCanvas.height !== Math.floor(ch * dpr)) {
+    cropCanvas.width = Math.floor(cw * dpr);
+    cropCanvas.height = Math.floor(ch * dpr);
+  }
+  const ctx = cropCanvas.getContext('2d');
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cw, ch);
+
+  const pad = 16;
+  const availW = Math.max(20, cw - pad * 2);
+  const availH = Math.max(20, ch - pad * 2);
+  const scale = Math.min(availW / srcCanvas.width, availH / srcCanvas.height);
+  const dw = srcCanvas.width * scale;
+  const dh = srcCanvas.height * scale;
+  const dx = (cw - dw) / 2;
+  const dy = (ch - dh) / 2;
+  cropRect = { x: dx, y: dy, w: dw, h: dh };
+
+  ctx.drawImage(srcCanvas, dx, dy, dw, dh);
+
+  const tl = normToCanvas(quad.tl);
+  const tr = normToCanvas(quad.tr);
+  const br = normToCanvas(quad.br);
+  const bl = normToCanvas(quad.bl);
+
+  const traceOutline = () => {
+    ctx.beginPath();
+    ctx.moveTo(tl.x, tl.y);
+    if (curveMode) {
+      const cT = bezierCtrlFromMid(tl, normToCanvas(curveMids.top), tr);
+      const cR = bezierCtrlFromMid(tr, normToCanvas(curveMids.right), br);
+      const cB = bezierCtrlFromMid(br, normToCanvas(curveMids.bottom), bl);
+      const cL = bezierCtrlFromMid(bl, normToCanvas(curveMids.left), tl);
+      ctx.quadraticCurveTo(cT.x, cT.y, tr.x, tr.y);
+      ctx.quadraticCurveTo(cR.x, cR.y, br.x, br.y);
+      ctx.quadraticCurveTo(cB.x, cB.y, bl.x, bl.y);
+      ctx.quadraticCurveTo(cL.x, cL.y, tl.x, tl.y);
+    } else {
+      ctx.lineTo(tr.x, tr.y);
+      ctx.lineTo(br.x, br.y);
+      ctx.lineTo(bl.x, bl.y);
+      ctx.closePath();
+    }
+  };
+
+  // Dim outside area softly using even-odd fill.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, cw, ch);
+  ctx.moveTo(tl.x, tl.y);
+  if (curveMode) {
+    const cT = bezierCtrlFromMid(tl, normToCanvas(curveMids.top), tr);
+    const cR = bezierCtrlFromMid(tr, normToCanvas(curveMids.right), br);
+    const cB = bezierCtrlFromMid(br, normToCanvas(curveMids.bottom), bl);
+    const cL = bezierCtrlFromMid(bl, normToCanvas(curveMids.left), tl);
+    ctx.quadraticCurveTo(cT.x, cT.y, tr.x, tr.y);
+    ctx.quadraticCurveTo(cR.x, cR.y, br.x, br.y);
+    ctx.quadraticCurveTo(cB.x, cB.y, bl.x, bl.y);
+    ctx.quadraticCurveTo(cL.x, cL.y, tl.x, tl.y);
+  } else {
+    ctx.lineTo(tr.x, tr.y);
+    ctx.lineTo(br.x, br.y);
+    ctx.lineTo(bl.x, bl.y);
+    ctx.closePath();
+  }
+  ctx.fillStyle = 'rgba(18, 17, 15, 0.45)';
+  ctx.fill('evenodd');
+  ctx.restore();
+
+  // Crisp paper boundary
+  traceOutline();
+  ctx.strokeStyle = '#f5f3ee';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 4 corner circular handles
+  for (const key of ['tl', 'tr', 'br', 'bl']) {
+    const p = normToCanvas(quad[key]);
+    const active = activeHandle?.type === 'corner' && activeHandle.key === key;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, active ? 11 : 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#eae6dc';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#1f1e1c';
+    ctx.stroke();
+  }
+
+  // Optional 4-edge diamond midpoint handles
+  if (curveMode) {
+    for (const key of ['top', 'right', 'bottom', 'left']) {
+      const p = normToCanvas(curveMids[key]);
+      const r = activeHandle?.type === 'curve' && activeHandle.key === key ? 9 : 7.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - r);
+      ctx.lineTo(p.x + r, p.y);
+      ctx.lineTo(p.x, p.y + r);
+      ctx.lineTo(p.x - r, p.y);
+      ctx.closePath();
+      ctx.fillStyle = '#eae6dc';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1f1e1c';
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawLoupe(normPt, canvasPt) {
+  if (!srcCanvas) return;
+  loupeCanvas.hidden = false;
+  const stage = el('cropStage');
+  const size = 120;
+  let left = canvasPt.x - size / 2;
+  let top = canvasPt.y - size - 28;
+  if (top < 8) top = canvasPt.y + 34;
+  left = Math.max(8, Math.min(stage.clientWidth - size - 8, left));
+  top = Math.max(8, Math.min(stage.clientHeight - size - 8, top));
+  loupeCanvas.style.left = left + 'px';
+  loupeCanvas.style.top = top + 'px';
+
+  const lctx = loupeCanvas.getContext('2d');
+  const lw = loupeCanvas.width, lh = loupeCanvas.height;
+  lctx.clearRect(0, 0, lw, lh);
+  lctx.fillStyle = '#141311';
+  lctx.fillRect(0, 0, lw, lh);
+
+  const srcX = normPt.x * srcCanvas.width;
+  const srcY = normPt.y * srcCanvas.height;
+  const patchSize = Math.max(48, Math.min(srcCanvas.width, srcCanvas.height) * 0.14);
+  lctx.drawImage(
+    srcCanvas,
+    srcX - patchSize / 2, srcY - patchSize / 2, patchSize, patchSize,
+    0, 0, lw, lh
+  );
+  // Subtle crosshair
+  lctx.strokeStyle = 'rgba(245, 243, 238, 0.85)';
+  lctx.lineWidth = 1.5;
+  lctx.beginPath();
+  lctx.moveTo(lw / 2 - 14, lh / 2); lctx.lineTo(lw / 2 + 14, lh / 2);
+  lctx.moveTo(lw / 2, lh / 2 - 14); lctx.lineTo(lw / 2, lh / 2 + 14);
+  lctx.stroke();
+}
+
+function findNearestHandle(cx, cy) {
+  let best = null;
+  let bestDist = 42;
+  for (const key of ['tl', 'tr', 'br', 'bl']) {
+    const p = normToCanvas(quad[key]);
+    const d = Math.hypot(p.x - cx, p.y - cy);
+    if (d < bestDist) { bestDist = d; best = { type: 'corner', key }; }
+  }
+  if (curveMode) {
+    for (const key of ['top', 'right', 'bottom', 'left']) {
+      const p = normToCanvas(curveMids[key]);
+      const d = Math.hypot(p.x - cx, p.y - cy);
+      if (d < bestDist) { bestDist = d; best = { type: 'curve', key }; }
+    }
+  }
+  return best;
+}
+
+function moveCornerWithCurves(key, nextNorm) {
+  const prev = quad[key];
+  const dx = nextNorm.x - prev.x;
+  const dy = nextNorm.y - prev.y;
+  quad[key] = nextNorm;
+  // Gently shift adjacent edge midpoints by half the corner delta so curves stay natural.
+  const adj = {
+    tl: ['top', 'left'],
+    tr: ['top', 'right'],
+    br: ['bottom', 'right'],
+    bl: ['bottom', 'left']
+  }[key];
+  for (const edge of adj) {
+    curveMids[edge] = {
+      x: Math.max(0, Math.min(1, curveMids[edge].x + dx * 0.5)),
+      y: Math.max(0, Math.min(1, curveMids[edge].y + dy * 0.5))
+    };
+  }
+}
+
+cropCanvas.addEventListener('pointerdown', e => {
+  const rect = cropCanvas.getBoundingClientRect();
+  const cx = e.clientX - rect.left;
+  const cy = e.clientY - rect.top;
+  const hit = findNearestHandle(cx, cy);
+  if (!hit) return;
+  activeHandle = hit;
+  cropCanvas.setPointerCapture(e.pointerId);
+  const pt = hit.type === 'corner' ? quad[hit.key] : curveMids[hit.key];
+  drawCropCanvas();
+  drawLoupe(pt, normToCanvas(pt));
+});
+
+cropCanvas.addEventListener('pointermove', e => {
+  if (!activeHandle) return;
+  const rect = cropCanvas.getBoundingClientRect();
+  const cx = e.clientX - rect.left;
+  const cy = e.clientY - rect.top;
+  const next = canvasToNorm(cx, cy);
+  if (activeHandle.type === 'corner') {
+    const backup = { ...quad[activeHandle.key] };
+    const midBackup = {
+      top: { ...curveMids.top }, right: { ...curveMids.right },
+      bottom: { ...curveMids.bottom }, left: { ...curveMids.left }
+    };
+    moveCornerWithCurves(activeHandle.key, next);
+    if (!DocImaging.isConvexQuad(quad) || DocImaging.quadArea(quad) < 0.02) {
+      quad[activeHandle.key] = backup;
+      curveMids = midBackup;
+    }
+  } else {
+    curveMids[activeHandle.key] = next;
+  }
+  const pt = activeHandle.type === 'corner' ? quad[activeHandle.key] : curveMids[activeHandle.key];
+  drawCropCanvas();
+  drawLoupe(pt, normToCanvas(pt));
+});
+
+function endHandleDrag() {
+  if (!activeHandle) return;
+  activeHandle = null;
+  loupeCanvas.hidden = true;
+  drawCropCanvas();
+}
+cropCanvas.addEventListener('pointerup', endHandleDrag);
+cropCanvas.addEventListener('pointercancel', endHandleDrag);
+
+el('curveToggle').onclick = () => {
+  curveMode = !curveMode;
+  if (curveMode) {
+    curveMids = DocImaging.defaultCurveMidpoints(quad);
+  }
+  el('curveToggle').setAttribute('aria-pressed', String(curveMode));
+  drawCropCanvas();
+};
+
+el('rotateCrop').onclick = () => {
+  if (!srcCanvas) return;
+  const rotated = document.createElement('canvas');
+  rotated.width = srcCanvas.height;
+  rotated.height = srcCanvas.width;
+  const rctx = rotated.getContext('2d', { willReadFrequently: true });
+  rctx.translate(rotated.width, 0);
+  rctx.rotate(Math.PI / 2);
+  rctx.drawImage(srcCanvas, 0, 0);
+  srcCanvas = rotated;
+
+  // Rotate normalized points 90° clockwise: (x, y) -> (1 - y, x)
+  const rotPt = p => ({ x: 1 - p.y, y: p.x });
+  quad = {
+    tl: rotPt(quad.bl),
+    tr: rotPt(quad.tl),
+    br: rotPt(quad.tr),
+    bl: rotPt(quad.br)
+  };
+  curveMids = {
+    top: rotPt(curveMids.left),
+    right: rotPt(curveMids.top),
+    bottom: rotPt(curveMids.right),
+    left: rotPt(curveMids.bottom)
+  };
+  drawCropCanvas();
+};
+
+el('retakeFromCrop').onclick = () => {
+  srcCanvas = null;
+  warpedBaseRgba = null;
+  warpedBgCache = null;
+  setStage('camera');
+};
+
+el('confirmCrop').onclick = () => {
+  if (!srcCanvas) return;
+  const t = messages[currentLang()] || messages.en;
+  syncModeButtons();
+  setStage('review');
+  const saveBtn = el('saveBtn');
+  saveBtn.disabled = true;
+  showToast(t.checking || '…');
+
+  // Paint Stage 3 first so #reviewCanvas is visible and laid out on iOS Safari before drawing.
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      try {
+        const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+        const srcData = sctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
+        const size = DocImaging.estimateOutputSize(
+          srcCanvas.width, srcCanvas.height, quad, curveMode ? curveMids : null, 1500
+        );
+        warpedWidth = size.width;
+        warpedHeight = size.height;
+        warpedBaseRgba = DocImaging.warpDocumentPixels(
+          srcData.data, srcCanvas.width, srcCanvas.height,
+          quad, curveMode ? curveMids : null,
+          warpedWidth, warpedHeight
+        );
+        warpedBgCache = DocImaging.estimateBackground(warpedBaseRgba, warpedWidth, warpedHeight);
+        renderReview();
+        el('saveToast').hidden = true;
+      } catch {
+        showToast(t.saveFailed);
+      } finally {
+        saveBtn.disabled = false;
+      }
+    }, 16);
+  });
+};
+
+// ---------------- Stage 3: Enhance & Save ----------------
+const reviewCanvas = el('reviewCanvas');
+let filterRaf = 0;
+
+function syncModeButtons() {
+  for (const btn of document.querySelectorAll('.mode-btn')) {
+    btn.setAttribute('aria-checked', String(btn.dataset.mode === currentFilter));
+  }
+}
+
+function renderReview() {
+  if (!warpedBaseRgba) return;
+  if (reviewCanvas.width !== warpedWidth || reviewCanvas.height !== warpedHeight) {
+    reviewCanvas.width = warpedWidth;
+    reviewCanvas.height = warpedHeight;
+  }
+  const filtered = DocImaging.applyDocumentFilter(
+    warpedBaseRgba, warpedWidth, warpedHeight,
+    currentFilter, currentBrightness, warpedBgCache
+  );
+  const rctx = reviewCanvas.getContext('2d');
+  rctx.putImageData(new ImageData(filtered, warpedWidth, warpedHeight), 0, 0);
+}
+
+for (const btn of document.querySelectorAll('.mode-btn')) {
+  btn.onclick = () => {
+    currentFilter = btn.dataset.mode;
+    try { localStorage.setItem('archive:doc-cam:v001:' + modeKey, currentFilter); } catch {}
+    syncModeButtons();
+    renderReview();
+  };
+}
+
+el('brightness').oninput = () => {
+  currentBrightness = Number(el('brightness').value) || 0;
+  el('brightnessReset').textContent = (currentBrightness > 0 ? '+' : '') + currentBrightness;
+  if (!filterRaf) {
+    filterRaf = requestAnimationFrame(() => {
+      filterRaf = 0;
+      renderReview();
+    });
+  }
+};
+
+el('brightnessReset').onclick = () => {
+  currentBrightness = 0;
+  el('brightness').value = '0';
+  el('brightnessReset').textContent = '0';
+  renderReview();
+};
+
+el('backToCrop').onclick = () => setStage('crop');
+
+el('retakeFromReview').onclick = () => {
+  srcCanvas = null;
+  warpedBaseRgba = null;
+  warpedBgCache = null;
+  setStage('camera');
+};
+
+let toastTimer = 0;
+function showToast(text) {
+  const toast = el('saveToast');
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+}
+
+async function buildTaggedJpegBlob() {
+  const rawBlob = await new Promise(resolve => reviewCanvas.toBlob(resolve, 'image/jpeg', 0.92));
+  if (!rawBlob) throw Error('JPEG encode failed');
+  const buf = new Uint8Array(await rawBlob.arrayBuffer());
+  const tagged = DocImaging.injectDocCamExif(buf, {
+    description: 'DocCam',
+    software: 'DocCam by TaiOne'
+  });
+  return new Blob([tagged], { type: 'image/jpeg' });
+}
+
+el('saveBtn').onclick = async () => {
+  if (!warpedBaseRgba) return;
+  const btn = el('saveBtn');
+  btn.disabled = true;
+  const t = messages[currentLang()] || messages.en;
+  try {
+    const blob = await buildTaggedJpegBlob();
+    const filename = DocImaging.formatDocFilename();
+    const isAppleTouch = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (isAppleTouch && typeof File === 'function' && navigator.canShare) {
+      const file = new File([blob], filename, { type: 'image/jpeg' });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          showToast(t.savedNotice.replace('{file}', filename));
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.setAttribute('href', url);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast(t.savedNotice.replace('{file}', filename));
+  } catch {
+    showToast(t.saveFailed);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+window.addEventListener('resize', () => {
+  if (currentStage === 'crop') drawCropCanvas();
+});
+
+// Start in live camera stage & warm up on-device AI corner detector in the background.
+syncModeButtons();
+setStage('camera');
+if (typeof DocAIDetector !== 'undefined') {
+  setTimeout(() => DocAIDetector.warmup(), 300);
+}
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'doc-cam-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>

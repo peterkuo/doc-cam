@@ -1,8 +1,11 @@
 'use strict';
 
 const el = id => document.getElementById(id);
+const settingsKey = 'doc-cam.settings';
 const langKey = 'doc-cam.language';
 const modeKey = 'doc-cam.filterMode';
+const SHARE_URL_FALLBACK = 'https://peterkuo.github.io/doc-cam/';
+const SCHEMA_VERSION = 1;
 const language = el('language');
 const dialog = document.querySelector('dialog');
 const appEl = el('app');
@@ -16,20 +19,101 @@ if (location.protocol !== 'file:') {
   }
 }
 
-let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-try { choice ||= matchLanguage(localStorage.getItem(langKey)); } catch {}
+function readSettings() {
+  const defaults = { schemaVersion: SCHEMA_VERSION, language: null, filterMode: 'clear' };
+  let parsed = null;
+  try {
+    const raw = localStorage.getItem(settingsKey);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (data && typeof data === 'object' && data.schemaVersion === SCHEMA_VERSION) {
+        parsed = data;
+      }
+    }
+  } catch {}
+  if (parsed) {
+    const mode = parsed.filterMode === 'original' || parsed.filterMode === 'clear' || parsed.filterMode === 'bw'
+      ? parsed.filterMode : 'clear';
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      language: matchLanguage(parsed.language) || null,
+      filterMode: mode
+    };
+  }
+  // Safe fallback migration from legacy single-value keys
+  let legacyLang = null;
+  let legacyMode = 'clear';
+  try { legacyLang = matchLanguage(localStorage.getItem(langKey)) || null; } catch {}
+  try {
+    const savedMode = localStorage.getItem(modeKey);
+    if (savedMode === 'original' || savedMode === 'clear' || savedMode === 'bw') legacyMode = savedMode;
+  } catch {}
+  return { ...defaults, language: legacyLang, filterMode: legacyMode };
+}
+
+function writeSettings() {
+  const payload = JSON.stringify({
+    schemaVersion: SCHEMA_VERSION,
+    language: choice || null,
+    filterMode: currentFilter
+  });
+  try { localStorage.setItem(settingsKey, payload); } catch {}
+  try {
+    if (choice) localStorage.setItem(langKey, choice);
+    else localStorage.removeItem(langKey);
+  } catch {}
+  try { localStorage.setItem(modeKey, currentFilter); } catch {}
+}
+
+function resetTransientState() {
+  const banner = el('errorBanner');
+  if (banner) banner.hidden = true;
+  if (dialog && dialog.open) dialog.close();
+  endHandleDrag();
+  srcCanvas = null;
+  warpedBaseRgba = null;
+  warpedBgCache = null;
+  currentBrightness = 0;
+  if (el('brightness')) el('brightness').value = '0';
+  if (el('brightnessReset')) el('brightnessReset').textContent = '0';
+  setStage('camera');
+}
+
+function resetAllSettings() {
+  try { localStorage.removeItem(settingsKey); } catch {}
+  try { localStorage.removeItem(langKey); } catch {}
+  try { localStorage.removeItem(modeKey); } catch {}
+  choice = null;
+  currentFilter = 'clear';
+  translate();
+  syncModeButtons();
+  resetTransientState();
+}
+
+function showErrorEscape() {
+  const banner = el('errorBanner');
+  if (banner) banner.hidden = false;
+}
+window.addEventListener('error', event => {
+  if (event && typeof event.message === 'string' && /ResizeObserver loop/i.test(event.message)) return;
+  showErrorEscape();
+});
+window.addEventListener('unhandledrejection', event => {
+  const reason = event && event.reason;
+  if (reason && reason.name === 'AbortError') return;
+  showErrorEscape();
+});
+if (el('errorResetBtn')) el('errorResetBtn').onclick = resetAllSettings;
+if (el('errorReloadBtn')) el('errorReloadBtn').onclick = resetTransientState;
+
+const storedSettings = readSettings();
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang')) || storedSettings.language;
 el('version').textContent = RELEASE;
 language.add(new Option('', 'auto'));
 for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
 
 let currentStage = 'camera'; // 'camera' | 'crop' | 'review'
-let currentFilter = 'clear';
-try {
-  const savedMode = localStorage.getItem(modeKey);
-  if (savedMode === 'original' || savedMode === 'clear' || savedMode === 'bw') {
-    currentFilter = savedMode;
-  }
-} catch {}
+let currentFilter = storedSettings.filterMode;
 
 let currentBrightness = 0; // Always resets to 0 on every new capture/import.
 let stream = null;
@@ -91,10 +175,7 @@ function translate() {
 
 language.onchange = () => {
   choice = matchLanguage(language.value);
-  try {
-    if (choice) localStorage.setItem(langKey, choice);
-    else localStorage.removeItem(langKey);
-  } catch {}
+  writeSettings();
   if (location.protocol !== 'file:') {
     const url = new URL(location.href);
     url.searchParams.delete('lang');
@@ -104,7 +185,110 @@ language.onchange = () => {
 };
 window.addEventListener('languagechange', () => { if (!choice) translate(); });
 el('help').onclick = () => dialog.showModal();
+dialog.addEventListener('click', event => {
+  if (event.target === dialog) dialog.close();
+});
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  const isTyping = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' || target.isContentEditable);
+  if (isTyping) return;
+  if (event.key === '?' && !dialog.open) {
+    event.preventDefault();
+    dialog.showModal();
+  } else if (event.key === 'Escape' && !dialog.open && activeHandle) {
+    endHandleDrag();
+  }
+});
 translate();
+
+// Unified non-shifting Toast (1.8s auto fade-out) for both main stages and top-layer dialog
+let toastTimer = 0;
+let toastHideTimer = 0;
+let activeToastNode = null;
+function hideToast() {
+  clearTimeout(toastTimer);
+  clearTimeout(toastHideTimer);
+  if (activeToastNode) {
+    activeToastNode.classList.remove('show');
+    const node = activeToastNode;
+    activeToastNode = null;
+    toastHideTimer = setTimeout(() => { node.hidden = true; }, 200);
+  }
+}
+function showToast(text, { sticky = false, inDialog = false } = {}) {
+  const target = el(inDialog && dialog.open ? 'dialogToast' : 'appToast');
+  if (!target) return;
+  clearTimeout(toastTimer);
+  clearTimeout(toastHideTimer);
+  if (activeToastNode && activeToastNode !== target) {
+    activeToastNode.classList.remove('show');
+    activeToastNode.hidden = true;
+  }
+  activeToastNode = target;
+  target.textContent = text;
+  target.hidden = false;
+  requestAnimationFrame(() => target.classList.add('show'));
+  if (!sticky) {
+    toastTimer = setTimeout(() => {
+      target.classList.remove('show');
+      toastHideTimer = setTimeout(() => {
+        if (activeToastNode === target) activeToastNode = null;
+        target.hidden = true;
+      }, 200);
+    }, 1800);
+  }
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {}
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-9999px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return Boolean(ok);
+  } catch {
+    return false;
+  }
+}
+
+function getShareUrl() {
+  if (location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+    return SHARE_URL_FALLBACK;
+  }
+  return location.origin + location.pathname.replace(/index\.html$/, '');
+}
+
+// R053 Share button (inside top of Help dialog to preserve minimalist viewfinder)
+if (el('shareBtn')) {
+  el('shareBtn').onclick = async () => {
+    const t = messages[currentLang()] || messages.en;
+    const shareUrl = getShareUrl();
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: t.appTitle, url: shareUrl });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const ok = await copyText(shareUrl);
+    showToast(ok ? t.shareCopied : shareUrl, { inDialog: true });
+  };
+}
 
 // Android install prompt support
 window.addEventListener('beforeinstallprompt', event => {
@@ -127,13 +311,11 @@ if (el('installApp')) {
 if (el('copySiriUrl')) {
   el('copySiriUrl').onclick = async () => {
     const urlText = el('siriTargetUrl').textContent;
-    const status = el('siriCopyStatus');
-    try {
-      await navigator.clipboard.writeText(urlText);
-      status.textContent = (messages[currentLang()] || messages.en).copied;
-      status.hidden = false;
-      setTimeout(() => { status.hidden = true; }, 2200);
-    } catch {
+    const t = messages[currentLang()] || messages.en;
+    const ok = await copyText(urlText);
+    if (ok) {
+      showToast(t.copied, { inDialog: true });
+    } else {
       const range = document.createRange();
       range.selectNodeContents(el('siriTargetUrl'));
       const sel = window.getSelection();
@@ -176,7 +358,7 @@ async function startCamera() {
     return;
   }
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
+    const nextStream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: 'environment' },
         width: { ideal: 2560 },
@@ -184,6 +366,11 @@ async function startCamera() {
       },
       audio: false
     });
+    if (currentStage !== 'camera') {
+      for (const track of nextStream.getTracks()) track.stop();
+      return;
+    }
+    stream = nextStream;
     video.srcObject = stream;
     await video.play();
     fallback.hidden = true;
@@ -294,7 +481,10 @@ function loadImageFile(file) {
     ctx.drawImage(img, 0, 0, w, h);
     acceptSourceCanvas(canvas);
   };
-  img.onerror = () => URL.revokeObjectURL(url);
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    showToast((messages[currentLang()] || messages.en).imageLoadFailed);
+  };
   img.setAttribute('src', url);
 }
 
@@ -385,8 +575,8 @@ function drawCropCanvas() {
   const br = normToCanvas(quad.br);
   const bl = normToCanvas(quad.bl);
 
-  const traceOutline = () => {
-    ctx.beginPath();
+  const traceOutline = (begin = true) => {
+    if (begin) ctx.beginPath();
     ctx.moveTo(tl.x, tl.y);
     if (curveMode) {
       const cT = bezierCtrlFromMid(tl, normToCanvas(curveMids.top), tr);
@@ -409,28 +599,13 @@ function drawCropCanvas() {
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, cw, ch);
-  ctx.moveTo(tl.x, tl.y);
-  if (curveMode) {
-    const cT = bezierCtrlFromMid(tl, normToCanvas(curveMids.top), tr);
-    const cR = bezierCtrlFromMid(tr, normToCanvas(curveMids.right), br);
-    const cB = bezierCtrlFromMid(br, normToCanvas(curveMids.bottom), bl);
-    const cL = bezierCtrlFromMid(bl, normToCanvas(curveMids.left), tl);
-    ctx.quadraticCurveTo(cT.x, cT.y, tr.x, tr.y);
-    ctx.quadraticCurveTo(cR.x, cR.y, br.x, br.y);
-    ctx.quadraticCurveTo(cB.x, cB.y, bl.x, bl.y);
-    ctx.quadraticCurveTo(cL.x, cL.y, tl.x, tl.y);
-  } else {
-    ctx.lineTo(tr.x, tr.y);
-    ctx.lineTo(br.x, br.y);
-    ctx.lineTo(bl.x, bl.y);
-    ctx.closePath();
-  }
+  traceOutline(false);
   ctx.fillStyle = 'rgba(18, 17, 15, 0.45)';
   ctx.fill('evenodd');
   ctx.restore();
 
   // Crisp paper boundary
-  traceOutline();
+  traceOutline(true);
   ctx.strokeStyle = '#f5f3ee';
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -641,7 +816,7 @@ el('confirmCrop').onclick = () => {
   setStage('review');
   const saveBtn = el('saveBtn');
   saveBtn.disabled = true;
-  showToast(t.checking || '…');
+  showToast(t.checking || '…', { sticky: true });
 
   // Paint Stage 3 first so #reviewCanvas is visible and laid out on iOS Safari before drawing.
   requestAnimationFrame(() => {
@@ -661,7 +836,7 @@ el('confirmCrop').onclick = () => {
         );
         warpedBgCache = DocImaging.estimateBackground(warpedBaseRgba, warpedWidth, warpedHeight);
         renderReview();
-        el('saveToast').hidden = true;
+        hideToast();
       } catch {
         showToast(t.saveFailed);
       } finally {
@@ -698,7 +873,7 @@ function renderReview() {
 for (const btn of document.querySelectorAll('.mode-btn')) {
   btn.onclick = () => {
     currentFilter = btn.dataset.mode;
-    try { localStorage.setItem(modeKey, currentFilter); } catch {}
+    writeSettings();
     syncModeButtons();
     renderReview();
   };
@@ -730,15 +905,6 @@ el('retakeFromReview').onclick = () => {
   warpedBgCache = null;
   setStage('camera');
 };
-
-let toastTimer = 0;
-function showToast(text) {
-  const toast = el('saveToast');
-  toast.textContent = text;
-  toast.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
-}
 
 async function buildTaggedJpegBlob() {
   const rawBlob = await new Promise(resolve => reviewCanvas.toBlob(resolve, 'image/jpeg', 0.92));

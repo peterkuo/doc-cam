@@ -9,8 +9,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Doc Camera">
   <meta name="description" content="Doc Camera — a calm, minimalist document camera for phones and tablets. Capture, flatten, enhance, and save JPGs straight to your photos.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Doc Camera">
+  <meta property="og:description" content="Doc Camera — a calm, minimalist document camera for phones and tablets. Capture, flatten, enhance, and save JPGs straight to your photos.">
   <title>Doc Camera</title>
   <!-- web:head -->
+  <meta property="og:image" content="https://peterkuo.github.io/doc-cam/icons/app-512.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
   <link rel="apple-touch-icon" href="./icons/app-180.png">
@@ -87,7 +91,6 @@
     <section class="stage stage-review" aria-label="Enhance and save" hidden>
       <div class="canvas-stage review-stage">
         <canvas id="reviewCanvas"></canvas>
-        <div id="saveToast" class="toast" role="status" aria-live="polite" hidden></div>
       </div>
       <div class="controls-panel review-panel">
         <div class="mode-group" role="radiogroup" aria-label="Document effect">
@@ -115,11 +118,28 @@
     <input id="fileInput" type="file" accept="image/*" hidden>
   </main>
 
+  <div id="appToast" class="toast toast-app" role="status" aria-live="polite" hidden></div>
+
+  <div id="errorBanner" class="error-banner" role="alert" aria-live="assertive" hidden>
+    <p data-text="errorTitle">Something went wrong.</p>
+    <div class="error-actions">
+      <button id="errorResetBtn" type="button" data-text="resetSettings">Reset settings</button>
+      <button id="errorReloadBtn" type="button" class="primary-pill" data-text="reloadApp">Reload</button>
+    </div>
+  </div>
+
   <dialog aria-labelledby="guide">
     <form method="dialog" class="dialog-head">
       <h2 id="guide"><span id="guideAppName" data-text="appTitle">Doc Camera</span> · <span data-text="help">Help</span></h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+
+    <div class="share-row">
+      <button id="shareBtn" class="share-btn" type="button">
+        <svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+        <span data-text="shareApp">Share</span>
+      </button>
+    </div>
 
     <label class="lang-row">
       <span data-text="language">Language</span>
@@ -197,6 +217,7 @@
         <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">View other apps by TaiOne ↗</a>
       </div>
     </footer>
+    <div id="dialogToast" class="toast toast-dialog" role="status" aria-live="polite" hidden></div>
   </dialog>
 </body>
 </html>

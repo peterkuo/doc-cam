@@ -71,7 +71,13 @@ const messages = {
     "copied": "Copied",
     "installApp": "Install app",
     "useGemini": "After installing, try saying “Open {name}” to Gemini. If it opens a browser tab or search instead, tap the Home Screen icon.",
-    "moreApps": "View other apps by TaiOne ↗"
+    "moreApps": "View other apps by TaiOne ↗",
+    "shareApp": "Share",
+    "shareCopied": "Link copied",
+    "errorTitle": "Something went wrong.",
+    "resetSettings": "Reset settings",
+    "reloadApp": "Reload",
+    "imageLoadFailed": "Could not read this image. Please try another."
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -143,7 +149,13 @@ const messages = {
     "copied": "已複製",
     "installApp": "安裝應用程式",
     "useGemini": "安裝後可對 Gemini 說「開啟{name}」。若只開啟搜尋或一般分頁，請直接點主畫面圖示。",
-    "moreApps": "查看 TaiOne 的其他應用程式 ↗"
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "shareApp": "分享這個工具",
+    "shareCopied": "已複製連結",
+    "errorTitle": "發生未預期的錯誤。",
+    "resetSettings": "重設設定",
+    "reloadApp": "重新載入",
+    "imageLoadFailed": "無法讀取這張圖片，請換一張再試。"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -215,7 +227,13 @@ const messages = {
     "copied": "已复制",
     "installApp": "安装应用",
     "useGemini": "安装后可对 Gemini 说“打开{name}”。若仅打开搜索或浏览器标签页，请点主屏幕图标。",
-    "moreApps": "查看 TaiOne 的其他应用 ↗"
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "shareApp": "分享这个工具",
+    "shareCopied": "已复制链接",
+    "errorTitle": "发生意外错误。",
+    "resetSettings": "重置设置",
+    "reloadApp": "重新加载",
+    "imageLoadFailed": "无法读取此图片，请换一张重试。"
   },
   "ja": {
     "name": "日本語",
@@ -287,7 +305,13 @@ const messages = {
     "copied": "コピーしました",
     "installApp": "アプリをインストール",
     "useGemini": "インストール後、Geminiに「{name}を開いて」と話しかけてみてください。",
-    "moreApps": "TaiOne の他のアプリを見る ↗"
+    "moreApps": "TaiOne の他のアプリを見る ↗",
+    "shareApp": "共有する",
+    "shareCopied": "リンクをコピーしました",
+    "errorTitle": "予期しないエラーが発生しました。",
+    "resetSettings": "設定をリセット",
+    "reloadApp": "再読み込み",
+    "imageLoadFailed": "画像を読み込めませんでした。別の画像でお試しください。"
   },
   "ko": {
     "name": "한국어",
@@ -359,7 +383,13 @@ const messages = {
     "copied": "복사됨",
     "installApp": "앱 설치",
     "useGemini": "설치 후 Gemini에게 “{name} 열어줘”라고 말해 보세요.",
-    "moreApps": "TaiOne의 다른 앱 보기 ↗"
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "shareApp": "공유하기",
+    "shareCopied": "링크가 복사되었습니다",
+    "errorTitle": "예상치 못한 오류가 발생했습니다.",
+    "resetSettings": "설정 초기화",
+    "reloadApp": "새로고침",
+    "imageLoadFailed": "이미지를 읽을 수 없습니다. 다른 이미지를 선택해 주세요."
   },
   "es": {
     "name": "Español",
@@ -431,7 +461,13 @@ const messages = {
     "copied": "Copiado",
     "installApp": "Instalar app",
     "useGemini": "Tras instalar, prueba decir «Abrir {name}» a Gemini.",
-    "moreApps": "Ver otras apps de TaiOne ↗"
+    "moreApps": "Ver otras apps de TaiOne ↗",
+    "shareApp": "Compartir",
+    "shareCopied": "Enlace copiado",
+    "errorTitle": "Algo salió mal.",
+    "resetSettings": "Restablecer ajustes",
+    "reloadApp": "Recargar",
+    "imageLoadFailed": "No se pudo leer esta imagen. Prueba con otra."
   },
   "pt": {
     "name": "Português",
@@ -503,7 +539,13 @@ const messages = {
     "copied": "Copiado",
     "installApp": "Instalar app",
     "useGemini": "Após instalar, experimente dizer “Abrir {name}” ao Gemini.",
-    "moreApps": "Ver outros apps de TaiOne ↗"
+    "moreApps": "Ver outros apps de TaiOne ↗",
+    "shareApp": "Compartilhar",
+    "shareCopied": "Link copiado",
+    "errorTitle": "Algo deu errado.",
+    "resetSettings": "Redefinir configurações",
+    "reloadApp": "Recarregar",
+    "imageLoadFailed": "Não foi possível ler esta imagem. Tente outra."
   },
   "fr": {
     "name": "Français",
@@ -575,7 +617,13 @@ const messages = {
     "copied": "Copié",
     "installApp": "Installer l’app",
     "useGemini": "Après installation, essayez de dire « Ouvre {name} » à Gemini.",
-    "moreApps": "Voir d’autres apps de TaiOne ↗"
+    "moreApps": "Voir d’autres apps de TaiOne ↗",
+    "shareApp": "Partager",
+    "shareCopied": "Lien copié",
+    "errorTitle": "Une erreur est survenue.",
+    "resetSettings": "Réinitialiser",
+    "reloadApp": "Recharger",
+    "imageLoadFailed": "Impossible de lire cette image. Essayez-en une autre."
   },
   "de": {
     "name": "Deutsch",
@@ -647,7 +695,13 @@ const messages = {
     "copied": "Kopiert",
     "installApp": "App installieren",
     "useGemini": "Nach der Installation sage zu Gemini „Öffne {name}“.",
-    "moreApps": "Weitere Apps von TaiOne ansehen ↗"
+    "moreApps": "Weitere Apps von TaiOne ansehen ↗",
+    "shareApp": "Teilen",
+    "shareCopied": "Link kopiert",
+    "errorTitle": "Etwas ist schiefgelaufen.",
+    "resetSettings": "Einstellungen zurücksetzen",
+    "reloadApp": "Neu laden",
+    "imageLoadFailed": "Bild konnte nicht gelesen werden. Bitte ein anderes versuchen."
   },
   "it": {
     "name": "Italiano",
@@ -719,7 +773,13 @@ const messages = {
     "copied": "Copiato",
     "installApp": "Installa app",
     "useGemini": "Dopo l’installazione prova a dire “Apri {name}” a Gemini.",
-    "moreApps": "Vedi altre app di TaiOne ↗"
+    "moreApps": "Vedi altre app di TaiOne ↗",
+    "shareApp": "Condividi",
+    "shareCopied": "Link copiato",
+    "errorTitle": "Si è verificato un errore.",
+    "resetSettings": "Ripristina impostazioni",
+    "reloadApp": "Ricarica",
+    "imageLoadFailed": "Impossibile leggere questa immagine. Riprova con un’altra."
   },
   "ru": {
     "name": "Русский",
@@ -791,7 +851,13 @@ const messages = {
     "copied": "Скопировано",
     "installApp": "Установить приложение",
     "useGemini": "После установки попробуйте сказать Gemini «Открой {name}».",
-    "moreApps": "Другие приложения TaiOne ↗"
+    "moreApps": "Другие приложения TaiOne ↗",
+    "shareApp": "Поделиться",
+    "shareCopied": "Ссылка скопирована",
+    "errorTitle": "Что-то пошло не так.",
+    "resetSettings": "Сбросить настройки",
+    "reloadApp": "Перезагрузить",
+    "imageLoadFailed": "Не удалось прочитать изображение. Попробуйте другое."
   },
   "tr": {
     "name": "Türkçe",
@@ -863,7 +929,13 @@ const messages = {
     "copied": "Kopyalandı",
     "installApp": "Uygulamayı yükle",
     "useGemini": "Yükledikten sonra Gemini’ye “{name} aç” demeyi deneyin.",
-    "moreApps": "TaiOne’ın diğer uygulamalarını gör ↗"
+    "moreApps": "TaiOne’ın diğer uygulamalarını gör ↗",
+    "shareApp": "Paylaş",
+    "shareCopied": "Bağlantı kopyalandı",
+    "errorTitle": "Bir sorun oluştu.",
+    "resetSettings": "Ayarları sıfırla",
+    "reloadApp": "Yeniden yükle",
+    "imageLoadFailed": "Bu görüntü okunamadı. Lütfen başka bir tane deneyin."
   },
   "ar": {
     "name": "العربية",
@@ -935,7 +1007,13 @@ const messages = {
     "copied": "تم النسخ",
     "installApp": "تثبيت التطبيق",
     "useGemini": "بعد التثبيت جرّب قول «افتح {name}» لـ Gemini.",
-    "moreApps": "عرض تطبيقات TaiOne الأخرى ↗"
+    "moreApps": "عرض تطبيقات TaiOne الأخرى ↗",
+    "shareApp": "مشاركة",
+    "shareCopied": "تم نسخ الرابط",
+    "errorTitle": "حدث خطأ غير متوقع.",
+    "resetSettings": "إعادة ضبط الإعدادات",
+    "reloadApp": "إعادة التحميل",
+    "imageLoadFailed": "تعذر قراءة هذه الصورة. يرجى تجربة صورة أخرى."
   },
   "hi": {
     "name": "हिन्दी",
@@ -1007,7 +1085,13 @@ const messages = {
     "copied": "कॉपी हो गया",
     "installApp": "ऐप इंस्टॉल करें",
     "useGemini": "इंस्टॉल के बाद Gemini से “{name} खोलो” कहकर देखें।",
-    "moreApps": "TaiOne के अन्य ऐप देखें ↗"
+    "moreApps": "TaiOne के अन्य ऐप देखें ↗",
+    "shareApp": "शेयर करें",
+    "shareCopied": "लिंक कॉपी हो गया",
+    "errorTitle": "कुछ गलत हो गया।",
+    "resetSettings": "सेटिंग रीसेट करें",
+    "reloadApp": "फिर से लोड करें",
+    "imageLoadFailed": "यह छवि पढ़ी नहीं जा सकी। कृपया दूसरी छवि आज़माएँ।"
   },
   "bn": {
     "name": "বাংলা",
@@ -1079,7 +1163,13 @@ const messages = {
     "copied": "কপি হয়েছে",
     "installApp": "অ্যাপ ইনস্টল করুন",
     "useGemini": "ইনস্টলের পর Gemini-কে “{name} খোলো” বলে দেখুন।",
-    "moreApps": "TaiOne-এর অন্যান্য অ্যাপ দেখুন ↗"
+    "moreApps": "TaiOne-এর অন্যান্য অ্যাপ দেখুন ↗",
+    "shareApp": "শেয়ার করুন",
+    "shareCopied": "লিঙ্ক কপি হয়েছে",
+    "errorTitle": "কিছু ভুল হয়েছে।",
+    "resetSettings": "সেটিংস রিসেট করুন",
+    "reloadApp": "আবার লোড করুন",
+    "imageLoadFailed": "এই ছবিটি পড়া যায়নি। অনুগ্রহ করে অন্য একটি চেষ্টা করুন।"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -1151,7 +1241,13 @@ const messages = {
     "copied": "Disalin",
     "installApp": "Instal aplikasi",
     "useGemini": "Setelah dipasang, coba katakan “Buka {name}” ke Gemini.",
-    "moreApps": "Lihat aplikasi lain dari TaiOne ↗"
+    "moreApps": "Lihat aplikasi lain dari TaiOne ↗",
+    "shareApp": "Bagikan",
+    "shareCopied": "Tautan disalin",
+    "errorTitle": "Terjadi kesalahan.",
+    "resetSettings": "Reset pengaturan",
+    "reloadApp": "Muat ulang",
+    "imageLoadFailed": "Gambar ini tidak dapat dibaca. Coba gambar lain."
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -1223,7 +1319,13 @@ const messages = {
     "copied": "Đã chép",
     "installApp": "Cài đặt ứng dụng",
     "useGemini": "Sau khi cài, hãy thử nói “Mở {name}” với Gemini.",
-    "moreApps": "Xem các ứng dụng khác của TaiOne ↗"
+    "moreApps": "Xem các ứng dụng khác của TaiOne ↗",
+    "shareApp": "Chia sẻ",
+    "shareCopied": "Đã sao chép liên kết",
+    "errorTitle": "Đã xảy ra lỗi.",
+    "resetSettings": "Đặt lại cài đặt",
+    "reloadApp": "Tải lại",
+    "imageLoadFailed": "Không thể đọc ảnh này. Vui lòng thử ảnh khác."
   },
   "th": {
     "name": "ไทย",
@@ -1295,7 +1397,13 @@ const messages = {
     "copied": "คัดลอกแล้ว",
     "installApp": "ติดตั้งแอป",
     "useGemini": "หลังติดตั้ง ลองพูดกับ Gemini ว่า “เปิด {name}”",
-    "moreApps": "ดูแอปอื่นๆ ของ TaiOne ↗"
+    "moreApps": "ดูแอปอื่นๆ ของ TaiOne ↗",
+    "shareApp": "แชร์",
+    "shareCopied": "คัดลอกลิงก์แล้ว",
+    "errorTitle": "เกิดข้อผิดพลาดที่ไม่คาดคิด",
+    "resetSettings": "รีเซ็ตการตั้งค่า",
+    "reloadApp": "โหลดใหม่",
+    "imageLoadFailed": "ไม่สามารถอ่านรูปภาพนี้ได้ โปรดลองรูปอื่น"
   }
 };
 
