@@ -28,16 +28,16 @@
   --radius: 12px;
   --radius-lg: 14px;
   --tap-min: 44px;
-  --top-gap: 40px;
+  --top-gap: 10px;
   color-scheme: dark;
   background: var(--bg);
   color: var(--ink);
 }
 @supports (height: 1svh) {
-  :root { --top-gap: clamp(40px, 6svh, 64px); }
+  :root { --top-gap: clamp(8px, 1.4svh, 12px); }
 }
 @media (max-height: 500px) {
-  :root { --top-gap: 28px; }
+  :root { --top-gap: 6px; }
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); }
@@ -159,16 +159,21 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .frame-guides {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: 8%;
   pointer-events: none;
-  fill: none;
-  stroke: rgba(245, 243, 238, 0.55);
-  stroke-width: 0.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
+.frame-guides span {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: rgba(245, 243, 238, 0.58);
+  border-style: solid;
+  border-width: 0;
+}
+.frame-guides span:nth-child(1) { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 3px; }
+.frame-guides span:nth-child(2) { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 3px; }
+.frame-guides span:nth-child(3) { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 3px; }
+.frame-guides span:nth-child(4) { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 3px; }
 .shutter-flash {
   position: absolute;
   inset: 0;
@@ -277,6 +282,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   object-fit: contain;
   display: block;
   padding: 8px;
+  cursor: zoom-in;
+  transform-origin: 50% 50%;
+  transition: transform 180ms ease;
+}
+#reviewCanvas.zoomed {
+  cursor: zoom-out;
+  transform: scale(2.2);
 }
 .loupe {
   position: absolute;
@@ -414,26 +426,47 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .toast {
   position: fixed;
+  inset: auto;
+  margin: 0;
   bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 16px));
   left: 50%;
   transform: translate(-50%, 6px);
-  background: rgba(31, 30, 28, 0.95);
+  background: rgba(31, 30, 28, 0.96);
   border: 1px solid var(--accent);
   color: var(--ink);
   padding: 10px 18px;
   border-radius: 999px;
   font-size: 0.88rem;
   font-weight: 500;
-  max-width: min(90vw, 24rem);
+  max-width: min(92vw, 26rem);
   text-align: center;
   pointer-events: none;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   opacity: 0;
   transition: opacity 180ms ease, transform 180ms ease;
   z-index: 40;
+  overflow: visible;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast[hidden] { display: none; }
+.toast.toast-interactive {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 16px;
+}
+.toast-action {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 0.86rem;
+  border-radius: 999px;
+  padding: 0 14px;
+  min-height: var(--tap-min);
+  min-width: var(--tap-min);
+  white-space: nowrap;
+}
 .toast-dialog { z-index: 60; }
 
 .error-banner {
@@ -666,9 +699,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; color: 
     <section class="stage stage-camera" aria-label="Camera viewfinder">
       <div class="viewport-wrap" id="dropZone">
         <video id="viewfinder" playsinline autoplay muted></video>
-        <svg class="frame-guides" viewBox="0 0 100 133" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M12 18 L12 10 L20 10 M80 10 L88 10 L88 18 M88 115 L88 123 L80 123 M20 123 L12 123 L12 115" />
-        </svg>
+        <div class="frame-guides" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         <div class="shutter-flash" id="shutterFlash" aria-hidden="true"></div>
         <div class="camera-fallback" id="cameraFallback" hidden>
           <p id="cameraFallbackMsg" data-text="cameraFallback"></p>
@@ -743,7 +774,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; color: 
     <input id="fileInput" type="file" accept="image/*" hidden>
   </main>
 
-  <div id="appToast" class="toast toast-app" role="status" aria-live="polite" hidden></div>
+  <div id="appToast" class="toast toast-app" popover="manual" role="status" aria-live="polite" hidden></div>
 
   <div id="errorBanner" class="error-banner" role="alert" aria-live="assertive" hidden>
     <p data-text="errorTitle">Something went wrong.</p>
@@ -810,7 +841,7 @@ SOFTWARE.</pre></details>
     <div id="dialogToast" class="toast toast-dialog" role="status" aria-live="polite" hidden></div>
   </dialog>
 <script>
-const RELEASE = 'v002';
+const RELEASE = 'v003';
 </script>
 <script>
 'use strict';
@@ -892,7 +923,10 @@ const messages = {
     "errorTitle": "Something went wrong.",
     "resetSettings": "Reset settings",
     "reloadApp": "Reload",
-    "imageLoadFailed": "Could not read this image. Please try another."
+    "imageLoadFailed": "Could not read this image. Please try another.",
+    "flattening": "Flattening…",
+    "discardedNotice": "Capture discarded",
+    "undo": "Undo"
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -970,7 +1004,10 @@ const messages = {
     "errorTitle": "發生未預期的錯誤。",
     "resetSettings": "重設設定",
     "reloadApp": "重新載入",
-    "imageLoadFailed": "無法讀取這張圖片，請換一張再試。"
+    "imageLoadFailed": "無法讀取這張圖片，請換一張再試。",
+    "flattening": "壓平中…",
+    "discardedNotice": "已放棄拍攝",
+    "undo": "復原"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -1048,7 +1085,10 @@ const messages = {
     "errorTitle": "发生意外错误。",
     "resetSettings": "重置设置",
     "reloadApp": "重新加载",
-    "imageLoadFailed": "无法读取此图片，请换一张重试。"
+    "imageLoadFailed": "无法读取此图片，请换一张重试。",
+    "flattening": "展平中…",
+    "discardedNotice": "已放弃拍摄",
+    "undo": "撤销"
   },
   "ja": {
     "name": "日本語",
@@ -1126,7 +1166,10 @@ const messages = {
     "errorTitle": "予期しないエラーが発生しました。",
     "resetSettings": "設定をリセット",
     "reloadApp": "再読み込み",
-    "imageLoadFailed": "画像を読み込めませんでした。別の画像でお試しください。"
+    "imageLoadFailed": "画像を読み込めませんでした。別の画像でお試しください。",
+    "flattening": "補正中…",
+    "discardedNotice": "撮影を取り消しました",
+    "undo": "元に戻す"
   },
   "ko": {
     "name": "한국어",
@@ -1204,7 +1247,10 @@ const messages = {
     "errorTitle": "예상치 못한 오류가 발생했습니다.",
     "resetSettings": "설정 초기화",
     "reloadApp": "새로고침",
-    "imageLoadFailed": "이미지를 읽을 수 없습니다. 다른 이미지를 선택해 주세요."
+    "imageLoadFailed": "이미지를 읽을 수 없습니다. 다른 이미지를 선택해 주세요.",
+    "flattening": "평탄화 중…",
+    "discardedNotice": "촬영을 취소했습니다",
+    "undo": "실행 취소"
   },
   "es": {
     "name": "Español",
@@ -1282,7 +1328,10 @@ const messages = {
     "errorTitle": "Algo salió mal.",
     "resetSettings": "Restablecer ajustes",
     "reloadApp": "Recargar",
-    "imageLoadFailed": "No se pudo leer esta imagen. Prueba con otra."
+    "imageLoadFailed": "No se pudo leer esta imagen. Prueba con otra.",
+    "flattening": "Aplanando…",
+    "discardedNotice": "Captura descartada",
+    "undo": "Deshacer"
   },
   "pt": {
     "name": "Português",
@@ -1360,7 +1409,10 @@ const messages = {
     "errorTitle": "Algo deu errado.",
     "resetSettings": "Redefinir configurações",
     "reloadApp": "Recarregar",
-    "imageLoadFailed": "Não foi possível ler esta imagem. Tente outra."
+    "imageLoadFailed": "Não foi possível ler esta imagem. Tente outra.",
+    "flattening": "Achatando…",
+    "discardedNotice": "Captura descartada",
+    "undo": "Desfazer"
   },
   "fr": {
     "name": "Français",
@@ -1438,7 +1490,10 @@ const messages = {
     "errorTitle": "Une erreur est survenue.",
     "resetSettings": "Réinitialiser",
     "reloadApp": "Recharger",
-    "imageLoadFailed": "Impossible de lire cette image. Essayez-en une autre."
+    "imageLoadFailed": "Impossible de lire cette image. Essayez-en une autre.",
+    "flattening": "Aplanissement…",
+    "discardedNotice": "Capture annulée",
+    "undo": "Annuler"
   },
   "de": {
     "name": "Deutsch",
@@ -1516,7 +1571,10 @@ const messages = {
     "errorTitle": "Etwas ist schiefgelaufen.",
     "resetSettings": "Einstellungen zurücksetzen",
     "reloadApp": "Neu laden",
-    "imageLoadFailed": "Bild konnte nicht gelesen werden. Bitte ein anderes versuchen."
+    "imageLoadFailed": "Bild konnte nicht gelesen werden. Bitte ein anderes versuchen.",
+    "flattening": "Wird geglättet…",
+    "discardedNotice": "Aufnahme verworfen",
+    "undo": "Rückgängig"
   },
   "it": {
     "name": "Italiano",
@@ -1594,7 +1652,10 @@ const messages = {
     "errorTitle": "Si è verificato un errore.",
     "resetSettings": "Ripristina impostazioni",
     "reloadApp": "Ricarica",
-    "imageLoadFailed": "Impossibile leggere questa immagine. Riprova con un’altra."
+    "imageLoadFailed": "Impossibile leggere questa immagine. Riprova con un’altra.",
+    "flattening": "Appiattimento…",
+    "discardedNotice": "Acquisizione scartata",
+    "undo": "Annulla"
   },
   "ru": {
     "name": "Русский",
@@ -1672,7 +1733,10 @@ const messages = {
     "errorTitle": "Что-то пошло не так.",
     "resetSettings": "Сбросить настройки",
     "reloadApp": "Перезагрузить",
-    "imageLoadFailed": "Не удалось прочитать изображение. Попробуйте другое."
+    "imageLoadFailed": "Не удалось прочитать изображение. Попробуйте другое.",
+    "flattening": "Выравнивание…",
+    "discardedNotice": "Снимок отменён",
+    "undo": "Отменить"
   },
   "tr": {
     "name": "Türkçe",
@@ -1750,7 +1814,10 @@ const messages = {
     "errorTitle": "Bir sorun oluştu.",
     "resetSettings": "Ayarları sıfırla",
     "reloadApp": "Yeniden yükle",
-    "imageLoadFailed": "Bu görüntü okunamadı. Lütfen başka bir tane deneyin."
+    "imageLoadFailed": "Bu görüntü okunamadı. Lütfen başka bir tane deneyin.",
+    "flattening": "Düzleştiriliyor…",
+    "discardedNotice": "Çekim iptal edildi",
+    "undo": "Geri al"
   },
   "ar": {
     "name": "العربية",
@@ -1828,7 +1895,10 @@ const messages = {
     "errorTitle": "حدث خطأ غير متوقع.",
     "resetSettings": "إعادة ضبط الإعدادات",
     "reloadApp": "إعادة التحميل",
-    "imageLoadFailed": "تعذر قراءة هذه الصورة. يرجى تجربة صورة أخرى."
+    "imageLoadFailed": "تعذر قراءة هذه الصورة. يرجى تجربة صورة أخرى.",
+    "flattening": "جارٍ التسوية…",
+    "discardedNotice": "تم تجاهل اللقطة",
+    "undo": "تراجع"
   },
   "hi": {
     "name": "हिन्दी",
@@ -1906,7 +1976,10 @@ const messages = {
     "errorTitle": "कुछ गलत हो गया।",
     "resetSettings": "सेटिंग रीसेट करें",
     "reloadApp": "फिर से लोड करें",
-    "imageLoadFailed": "यह छवि पढ़ी नहीं जा सकी। कृपया दूसरी छवि आज़माएँ।"
+    "imageLoadFailed": "यह छवि पढ़ी नहीं जा सकी। कृपया दूसरी छवि आज़माएँ।",
+    "flattening": "सपाट किया जा रहा है…",
+    "discardedNotice": "कैप्चर रद्द किया गया",
+    "undo": "पूर्ववत करें"
   },
   "bn": {
     "name": "বাংলা",
@@ -1984,7 +2057,10 @@ const messages = {
     "errorTitle": "কিছু ভুল হয়েছে।",
     "resetSettings": "সেটিংস রিসেট করুন",
     "reloadApp": "আবার লোড করুন",
-    "imageLoadFailed": "এই ছবিটি পড়া যায়নি। অনুগ্রহ করে অন্য একটি চেষ্টা করুন।"
+    "imageLoadFailed": "এই ছবিটি পড়া যায়নি। অনুগ্রহ করে অন্য একটি চেষ্টা করুন।",
+    "flattening": "সমতল করা হচ্ছে…",
+    "discardedNotice": "ক্যাপচার বাতিল করা হয়েছে",
+    "undo": "পূর্বাবস্থায় ফেরান"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -2062,7 +2138,10 @@ const messages = {
     "errorTitle": "Terjadi kesalahan.",
     "resetSettings": "Reset pengaturan",
     "reloadApp": "Muat ulang",
-    "imageLoadFailed": "Gambar ini tidak dapat dibaca. Coba gambar lain."
+    "imageLoadFailed": "Gambar ini tidak dapat dibaca. Coba gambar lain.",
+    "flattening": "Meratakan…",
+    "discardedNotice": "Tangkapan dibatalkan",
+    "undo": "Urungkan"
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -2140,7 +2219,10 @@ const messages = {
     "errorTitle": "Đã xảy ra lỗi.",
     "resetSettings": "Đặt lại cài đặt",
     "reloadApp": "Tải lại",
-    "imageLoadFailed": "Không thể đọc ảnh này. Vui lòng thử ảnh khác."
+    "imageLoadFailed": "Không thể đọc ảnh này. Vui lòng thử ảnh khác.",
+    "flattening": "Đang làm phẳng…",
+    "discardedNotice": "Đã hủy ảnh chụp",
+    "undo": "Hoàn tác"
   },
   "th": {
     "name": "ไทย",
@@ -2218,7 +2300,10 @@ const messages = {
     "errorTitle": "เกิดข้อผิดพลาดที่ไม่คาดคิด",
     "resetSettings": "รีเซ็ตการตั้งค่า",
     "reloadApp": "โหลดใหม่",
-    "imageLoadFailed": "ไม่สามารถอ่านรูปภาพนี้ได้ โปรดลองรูปอื่น"
+    "imageLoadFailed": "ไม่สามารถอ่านรูปภาพนี้ได้ โปรดลองรูปอื่น",
+    "flattening": "กำลังปรับให้เรียบ…",
+    "discardedNotice": "ยกเลิกภาพถ่ายแล้ว",
+    "undo": "เลิกทำ"
   }
 };
 
@@ -3218,6 +3303,9 @@ function resetTransientState() {
   if (banner) banner.hidden = true;
   if (dialog && dialog.open) dialog.close();
   endHandleDrag();
+  cancelAiQuadAnimation();
+  resetReviewZoom();
+  lastRetakeBackup = null;
   srcCanvas = null;
   warpedBaseRgba = null;
   warpedBgCache = null;
@@ -3273,15 +3361,55 @@ let deferredInstallPrompt = null;
 let srcCanvas = null;
 let quad = DocImaging.defaultQuad();
 let curveMode = false;
+let curveCustomized = false;
 let curveMids = DocImaging.defaultCurveMidpoints(quad);
 let activeHandle = null; // { type: 'corner'|'curve', key: string }
 let cropRect = { x: 0, y: 0, w: 1, h: 1 };
+let userInteractedCrop = false;
+let cropEnteredAt = 0;
+let aiQuadAnimRaf = 0;
+let lastRetakeBackup = null;
 
 // Warped base pixels (before filter/brightness) for instant filter switching
 let warpedWidth = 0;
 let warpedHeight = 0;
 let warpedBaseRgba = null;
 let warpedBgCache = null;
+let reviewZoomed = false;
+
+function cloneQuad(q) {
+  return {
+    tl: { x: q.tl.x, y: q.tl.y },
+    tr: { x: q.tr.x, y: q.tr.y },
+    br: { x: q.br.x, y: q.br.y },
+    bl: { x: q.bl.x, y: q.bl.y }
+  };
+}
+
+function cloneCurveMids(m) {
+  return {
+    top: { x: m.top.x, y: m.top.y },
+    right: { x: m.right.x, y: m.right.y },
+    bottom: { x: m.bottom.x, y: m.bottom.y },
+    left: { x: m.left.x, y: m.left.y }
+  };
+}
+
+function cancelAiQuadAnimation() {
+  if (aiQuadAnimRaf) {
+    cancelAnimationFrame(aiQuadAnimRaf);
+    aiQuadAnimRaf = 0;
+  }
+}
+
+function resetReviewZoom() {
+  reviewZoomed = false;
+  const rc = el('reviewCanvas');
+  if (rc) {
+    rc.classList.remove('zoomed');
+    rc.style.transformOrigin = '50% 50%';
+  }
+}
 
 function currentLang() {
   return choice || detectLanguage(navigator.languages, navigator.language);
@@ -3345,16 +3473,61 @@ document.addEventListener('keydown', event => {
   if (event.key === '?' && !dialog.open) {
     event.preventDefault();
     dialog.showModal();
-  } else if (event.key === 'Escape' && !dialog.open && activeHandle) {
-    endHandleDrag();
+  } else if (event.key === 'Escape' && !dialog.open) {
+    if (activeHandle) {
+      endHandleDrag();
+    } else if (currentStage === 'review' && reviewZoomed) {
+      resetReviewZoom();
+    }
+  } else if (!dialog.open && currentStage === 'camera' && (event.key === 'Enter' || event.key === ' ')) {
+    if (target && target.tagName === 'BUTTON') return;
+    if (!el('shutterBtn').disabled) {
+      event.preventDefault();
+      captureFromVideo();
+    }
+  } else if (!dialog.open && currentStage === 'crop' && event.key === 'Enter') {
+    if (target && target.tagName === 'BUTTON') return;
+    event.preventDefault();
+    el('confirmCrop').click();
+  } else if (!dialog.open && currentStage === 'crop' && (event.key === 'r' || event.key === 'R')) {
+    event.preventDefault();
+    el('rotateCrop').click();
+  } else if (!dialog.open && currentStage === 'review' && event.key === 'Enter') {
+    if (target && target.tagName === 'BUTTON') return;
+    if (!el('saveBtn').disabled) {
+      event.preventDefault();
+      el('saveBtn').click();
+    }
+  }
+});
+
+// Desktop Ctrl+V / Cmd+V clipboard image paste support
+document.addEventListener('paste', event => {
+  if (dialog.open) return;
+  const items = event.clipboardData?.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) {
+        event.preventDefault();
+        loadImageFile(file);
+        return;
+      }
+    }
   }
 });
 translate();
 
-// Unified non-shifting Toast (1.8s auto fade-out) for both main stages and top-layer dialog
+// Unified non-shifting Toast (1.8s auto fade-out; supports top-layer popover and optional Undo action)
 let toastTimer = 0;
 let toastHideTimer = 0;
 let activeToastNode = null;
+function closeToastNode(node) {
+  node.classList.remove('show', 'toast-interactive');
+  try { if (node.matches(':popover-open')) node.hidePopover(); } catch {}
+  node.hidden = true;
+}
 function hideToast() {
   clearTimeout(toastTimer);
   clearTimeout(toastHideTimer);
@@ -3362,30 +3535,50 @@ function hideToast() {
     activeToastNode.classList.remove('show');
     const node = activeToastNode;
     activeToastNode = null;
-    toastHideTimer = setTimeout(() => { node.hidden = true; }, 200);
+    toastHideTimer = setTimeout(() => closeToastNode(node), 200);
   }
 }
-function showToast(text, { sticky = false, inDialog = false } = {}) {
+function showToast(text, { sticky = false, inDialog = false, actionLabel = '', onAction = null, duration = 1800 } = {}) {
   const target = el(inDialog && dialog.open ? 'dialogToast' : 'appToast');
   if (!target) return;
   clearTimeout(toastTimer);
   clearTimeout(toastHideTimer);
   if (activeToastNode && activeToastNode !== target) {
-    activeToastNode.classList.remove('show');
-    activeToastNode.hidden = true;
+    closeToastNode(activeToastNode);
   }
   activeToastNode = target;
-  target.textContent = text;
+  target.textContent = '';
+  target.classList.toggle('toast-interactive', Boolean(actionLabel && onAction));
+  if (actionLabel && onAction) {
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = text;
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'toast-action';
+    actionBtn.textContent = actionLabel;
+    actionBtn.onclick = () => {
+      hideToast();
+      onAction();
+    };
+    target.append(labelSpan, actionBtn);
+  } else {
+    target.textContent = text;
+  }
   target.hidden = false;
+  try {
+    if (target.hasAttribute('popover') && !target.matches(':popover-open')) {
+      target.showPopover();
+    }
+  } catch {}
   requestAnimationFrame(() => target.classList.add('show'));
   if (!sticky) {
     toastTimer = setTimeout(() => {
       target.classList.remove('show');
       toastHideTimer = setTimeout(() => {
         if (activeToastNode === target) activeToastNode = null;
-        target.hidden = true;
+        closeToastNode(target);
       }, 200);
-    }, 1800);
+    }, duration);
   }
 }
 
@@ -3482,11 +3675,13 @@ function setStage(stage) {
   document.querySelector('.stage-review').hidden = stage !== 'review';
 
   if (stage === 'camera') {
+    resetReviewZoom();
     startCamera();
   } else {
     stopCamera();
   }
   if (stage === 'crop') {
+    resetReviewZoom();
     requestAnimationFrame(() => drawCropCanvas());
   }
 }
@@ -3636,7 +3831,40 @@ function loadImageFile(file) {
   img.setAttribute('src', url);
 }
 
+function animateQuadTo(targetQuad, tokenCanvas) {
+  cancelAiQuadAnimation();
+  const startQuad = cloneQuad(quad);
+  const startTime = performance.now();
+  const duration = 180;
+  const step = now => {
+    if (srcCanvas !== tokenCanvas || currentStage !== 'crop' || activeHandle || userInteractedCrop) {
+      aiQuadAnimRaf = 0;
+      return;
+    }
+    const p = Math.min(1, (now - startTime) / duration);
+    const e = 1 - Math.pow(1 - p, 3);
+    const lerp = (a, b) => ({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e });
+    quad = {
+      tl: lerp(startQuad.tl, targetQuad.tl),
+      tr: lerp(startQuad.tr, targetQuad.tr),
+      br: lerp(startQuad.br, targetQuad.br),
+      bl: lerp(startQuad.bl, targetQuad.bl)
+    };
+    curveMids = DocImaging.defaultCurveMidpoints(quad);
+    drawCropCanvas();
+    if (p < 1) {
+      aiQuadAnimRaf = requestAnimationFrame(step);
+    } else {
+      aiQuadAnimRaf = 0;
+    }
+  };
+  aiQuadAnimRaf = requestAnimationFrame(step);
+}
+
 async function acceptSourceCanvas(canvas) {
+  cancelAiQuadAnimation();
+  lastRetakeBackup = null;
+  hideToast();
   srcCanvas = canvas;
   const ctx = srcCanvas.getContext('2d', { willReadFrequently: true });
   const imgData = ctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
@@ -3644,6 +3872,9 @@ async function acceptSourceCanvas(canvas) {
   // Instant pure-JS fallback quad first so Stage 2 appears with zero lag.
   quad = DocImaging.detectDocumentCorners(srcCanvas.width, srcCanvas.height, imgData.data);
   curveMode = false;
+  curveCustomized = false;
+  userInteractedCrop = false;
+  cropEnteredAt = performance.now();
   curveMids = DocImaging.defaultCurveMidpoints(quad);
   el('curveToggle').setAttribute('aria-pressed', 'false');
 
@@ -3654,14 +3885,13 @@ async function acceptSourceCanvas(canvas) {
 
   setStage('crop');
 
-  // Refine with on-device DocAligner AI model (if available and user hasn't started dragging).
+  // Refine with on-device DocAligner AI model only if user hasn't interacted and within a non-startling window.
   if (typeof DocAIDetector !== 'undefined') {
     const tokenCanvas = canvas;
     const aiQuad = await DocAIDetector.detect(tokenCanvas);
-    if (aiQuad && srcCanvas === tokenCanvas && currentStage === 'crop' && !activeHandle) {
-      quad = aiQuad;
-      curveMids = DocImaging.defaultCurveMidpoints(quad);
-      drawCropCanvas();
+    const elapsed = performance.now() - cropEnteredAt;
+    if (aiQuad && srcCanvas === tokenCanvas && currentStage === 'crop' && !activeHandle && !userInteractedCrop && elapsed <= 1200) {
+      animateQuadTo(aiQuad, tokenCanvas);
     }
   }
 }
@@ -3819,12 +4049,20 @@ function drawLoupe(normPt, canvasPt) {
     srcX - patchSize / 2, srcY - patchSize / 2, patchSize, patchSize,
     0, 0, lw, lh
   );
-  // Subtle crosshair
-  lctx.strokeStyle = 'rgba(245, 243, 238, 0.85)';
+  // Dual-tone high-contrast crosshair (dark outer stroke + paper-white inner stroke) so it stays crisp on white paper.
+  const drawCrosshairPath = () => {
+    lctx.beginPath();
+    lctx.moveTo(lw / 2 - 14, lh / 2); lctx.lineTo(lw / 2 + 14, lh / 2);
+    lctx.moveTo(lw / 2, lh / 2 - 14); lctx.lineTo(lw / 2, lh / 2 + 14);
+  };
+  lctx.lineCap = 'round';
+  lctx.strokeStyle = 'rgba(20, 19, 17, 0.78)';
+  lctx.lineWidth = 3.5;
+  drawCrosshairPath();
+  lctx.stroke();
+  lctx.strokeStyle = '#f5f3ee';
   lctx.lineWidth = 1.5;
-  lctx.beginPath();
-  lctx.moveTo(lw / 2 - 14, lh / 2); lctx.lineTo(lw / 2 + 14, lh / 2);
-  lctx.moveTo(lw / 2, lh / 2 - 14); lctx.lineTo(lw / 2, lh / 2 + 14);
+  drawCrosshairPath();
   lctx.stroke();
 }
 
@@ -3867,6 +4105,8 @@ function moveCornerWithCurves(key, nextNorm) {
 }
 
 cropCanvas.addEventListener('pointerdown', e => {
+  userInteractedCrop = true;
+  cancelAiQuadAnimation();
   const rect = cropCanvas.getBoundingClientRect();
   const cx = e.clientX - rect.left;
   const cy = e.clientY - rect.top;
@@ -3887,16 +4127,14 @@ cropCanvas.addEventListener('pointermove', e => {
   const next = canvasToNorm(cx, cy);
   if (activeHandle.type === 'corner') {
     const backup = { ...quad[activeHandle.key] };
-    const midBackup = {
-      top: { ...curveMids.top }, right: { ...curveMids.right },
-      bottom: { ...curveMids.bottom }, left: { ...curveMids.left }
-    };
+    const midBackup = cloneCurveMids(curveMids);
     moveCornerWithCurves(activeHandle.key, next);
     if (!DocImaging.isConvexQuad(quad) || DocImaging.quadArea(quad) < 0.02) {
       quad[activeHandle.key] = backup;
       curveMids = midBackup;
     }
   } else {
+    curveCustomized = true;
     curveMids[activeHandle.key] = next;
   }
   const pt = activeHandle.type === 'corner' ? quad[activeHandle.key] : curveMids[activeHandle.key];
@@ -3914,8 +4152,10 @@ cropCanvas.addEventListener('pointerup', endHandleDrag);
 cropCanvas.addEventListener('pointercancel', endHandleDrag);
 
 el('curveToggle').onclick = () => {
+  userInteractedCrop = true;
+  cancelAiQuadAnimation();
   curveMode = !curveMode;
-  if (curveMode) {
+  if (curveMode && !curveCustomized) {
     curveMids = DocImaging.defaultCurveMidpoints(quad);
   }
   el('curveToggle').setAttribute('aria-pressed', String(curveMode));
@@ -3924,6 +4164,8 @@ el('curveToggle').onclick = () => {
 
 el('rotateCrop').onclick = () => {
   if (!srcCanvas) return;
+  userInteractedCrop = true;
+  cancelAiQuadAnimation();
   const rotated = document.createElement('canvas');
   rotated.width = srcCanvas.height;
   rotated.height = srcCanvas.width;
@@ -3950,21 +4192,70 @@ el('rotateCrop').onclick = () => {
   drawCropCanvas();
 };
 
-el('retakeFromCrop').onclick = () => {
+function retakeWithUndo() {
+  cancelAiQuadAnimation();
+  const t = messages[currentLang()] || messages.en;
+  if (srcCanvas) {
+    lastRetakeBackup = {
+      stage: currentStage,
+      srcCanvas,
+      quad: cloneQuad(quad),
+      curveMode,
+      curveCustomized,
+      curveMids: cloneCurveMids(curveMids),
+      currentBrightness,
+      warpedWidth,
+      warpedHeight,
+      warpedBaseRgba,
+      warpedBgCache
+    };
+  }
   srcCanvas = null;
   warpedBaseRgba = null;
   warpedBgCache = null;
   setStage('camera');
-};
+  if (lastRetakeBackup) {
+    showToast(t.discardedNotice || 'Capture discarded', {
+      duration: 3500,
+      actionLabel: t.undo || 'Undo',
+      onAction: () => {
+        if (!lastRetakeBackup) return;
+        const b = lastRetakeBackup;
+        lastRetakeBackup = null;
+        srcCanvas = b.srcCanvas;
+        quad = b.quad;
+        curveMode = b.curveMode;
+        curveCustomized = b.curveCustomized;
+        curveMids = b.curveMids;
+        userInteractedCrop = true;
+        currentBrightness = b.currentBrightness;
+        warpedWidth = b.warpedWidth;
+        warpedHeight = b.warpedHeight;
+        warpedBaseRgba = b.warpedBaseRgba;
+        warpedBgCache = b.warpedBgCache;
+        el('curveToggle').setAttribute('aria-pressed', String(curveMode));
+        el('brightness').value = String(currentBrightness);
+        el('brightnessReset').textContent = (currentBrightness > 0 ? '+' : '') + currentBrightness;
+        syncModeButtons();
+        setStage(b.stage);
+        if (b.stage === 'review' && warpedBaseRgba) renderReview();
+      }
+    });
+  }
+}
+
+el('retakeFromCrop').onclick = retakeWithUndo;
 
 el('confirmCrop').onclick = () => {
   if (!srcCanvas) return;
+  userInteractedCrop = true;
+  cancelAiQuadAnimation();
   const t = messages[currentLang()] || messages.en;
   syncModeButtons();
   setStage('review');
   const saveBtn = el('saveBtn');
   saveBtn.disabled = true;
-  showToast(t.checking || '…', { sticky: true });
+  showToast(t.flattening || '…', { sticky: true });
 
   // Paint Stage 3 first so #reviewCanvas is visible and laid out on iOS Safari before drawing.
   requestAnimationFrame(() => {
@@ -3973,7 +4264,7 @@ el('confirmCrop').onclick = () => {
         const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
         const srcData = sctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
         const size = DocImaging.estimateOutputSize(
-          srcCanvas.width, srcCanvas.height, quad, curveMode ? curveMids : null, 1500
+          srcCanvas.width, srcCanvas.height, quad, curveMode ? curveMids : null, 2200
         );
         warpedWidth = size.width;
         warpedHeight = size.height;
@@ -4045,14 +4336,39 @@ el('brightnessReset').onclick = () => {
   renderReview();
 };
 
+// Stage 3 double-click / double-tap 1:1 inspection zoom
+let lastReviewTapAt = 0;
+function toggleReviewZoom(clientX, clientY) {
+  if (!warpedBaseRgba) return;
+  if (reviewZoomed) {
+    resetReviewZoom();
+    return;
+  }
+  const rect = reviewCanvas.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    const ox = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    const oy = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
+    reviewCanvas.style.transformOrigin = `${ox.toFixed(1)}% ${oy.toFixed(1)}%`;
+  }
+  reviewZoomed = true;
+  reviewCanvas.classList.add('zoomed');
+}
+reviewCanvas.addEventListener('dblclick', e => toggleReviewZoom(e.clientX, e.clientY));
+reviewCanvas.addEventListener('touchend', e => {
+  if (e.changedTouches.length !== 1) return;
+  const now = performance.now();
+  if (now - lastReviewTapAt < 320) {
+    lastReviewTapAt = 0;
+    const touch = e.changedTouches[0];
+    toggleReviewZoom(touch.clientX, touch.clientY);
+  } else {
+    lastReviewTapAt = now;
+  }
+}, { passive: true });
+
 el('backToCrop').onclick = () => setStage('crop');
 
-el('retakeFromReview').onclick = () => {
-  srcCanvas = null;
-  warpedBaseRgba = null;
-  warpedBgCache = null;
-  setStage('camera');
-};
+el('retakeFromReview').onclick = retakeWithUndo;
 
 async function buildTaggedJpegBlob() {
   const rawBlob = await new Promise(resolve => reviewCanvas.toBlob(resolve, 'image/jpeg', 0.92));
@@ -4109,11 +4425,19 @@ window.addEventListener('resize', () => {
   if (currentStage === 'crop') drawCropCanvas();
 });
 
-// Start in live camera stage & warm up on-device AI corner detector in the background.
+// Start in live camera stage; defer AI detector warmup until first user interaction to avoid immediate 16MB load.
 syncModeButtons();
 setStage('camera');
 if (typeof DocAIDetector !== 'undefined') {
-  setTimeout(() => DocAIDetector.warmup(), 300);
+  let aiWarmed = false;
+  const triggerWarmup = () => {
+    if (aiWarmed) return;
+    aiWarmed = true;
+    DocAIDetector.warmup();
+  };
+  for (const evt of ['pointerdown', 'keydown', 'dragenter', 'paste']) {
+    window.addEventListener(evt, triggerWarmup, { once: true, passive: true });
+  }
 }
 </script>
 </body>

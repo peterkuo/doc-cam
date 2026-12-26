@@ -70,6 +70,9 @@ function resetTransientState() {
   if (banner) banner.hidden = true;
   if (dialog && dialog.open) dialog.close();
   endHandleDrag();
+  cancelAiQuadAnimation();
+  resetReviewZoom();
+  lastRetakeBackup = null;
   srcCanvas = null;
   warpedBaseRgba = null;
   warpedBgCache = null;
@@ -125,15 +128,55 @@ let deferredInstallPrompt = null;
 let srcCanvas = null;
 let quad = DocImaging.defaultQuad();
 let curveMode = false;
+let curveCustomized = false;
 let curveMids = DocImaging.defaultCurveMidpoints(quad);
 let activeHandle = null; // { type: 'corner'|'curve', key: string }
 let cropRect = { x: 0, y: 0, w: 1, h: 1 };
+let userInteractedCrop = false;
+let cropEnteredAt = 0;
+let aiQuadAnimRaf = 0;
+let lastRetakeBackup = null;
 
 // Warped base pixels (before filter/brightness) for instant filter switching
 let warpedWidth = 0;
 let warpedHeight = 0;
 let warpedBaseRgba = null;
 let warpedBgCache = null;
+let reviewZoomed = false;
+
+function cloneQuad(q) {
+  return {
+    tl: { x: q.tl.x, y: q.tl.y },
+    tr: { x: q.tr.x, y: q.tr.y },
+    br: { x: q.br.x, y: q.br.y },
+    bl: { x: q.bl.x, y: q.bl.y }
+  };
+}
+
+function cloneCurveMids(m) {
+  return {
+    top: { x: m.top.x, y: m.top.y },
+    right: { x: m.right.x, y: m.right.y },
+    bottom: { x: m.bottom.x, y: m.bottom.y },
+    left: { x: m.left.x, y: m.left.y }
+  };
+}
+
+function cancelAiQuadAnimation() {
+  if (aiQuadAnimRaf) {
+    cancelAnimationFrame(aiQuadAnimRaf);
+    aiQuadAnimRaf = 0;
+  }
+}
+
+function resetReviewZoom() {
+  reviewZoomed = false;
+  const rc = el('reviewCanvas');
+  if (rc) {
+    rc.classList.remove('zoomed');
+    rc.style.transformOrigin = '50% 50%';
+  }
+}
 
 function currentLang() {
   return choice || detectLanguage(navigator.languages, navigator.language);
@@ -197,16 +240,61 @@ document.addEventListener('keydown', event => {
   if (event.key === '?' && !dialog.open) {
     event.preventDefault();
     dialog.showModal();
-  } else if (event.key === 'Escape' && !dialog.open && activeHandle) {
-    endHandleDrag();
+  } else if (event.key === 'Escape' && !dialog.open) {
+    if (activeHandle) {
+      endHandleDrag();
+    } else if (currentStage === 'review' && reviewZoomed) {
+      resetReviewZoom();
+    }
+  } else if (!dialog.open && currentStage === 'camera' && (event.key === 'Enter' || event.key === ' ')) {
+    if (target && target.tagName === 'BUTTON') return;
+    if (!el('shutterBtn').disabled) {
+      event.preventDefault();
+      captureFromVideo();
+    }
+  } else if (!dialog.open && currentStage === 'crop' && event.key === 'Enter') {
+    if (target && target.tagName === 'BUTTON') return;
+    event.preventDefault();
+    el('confirmCrop').click();
+  } else if (!dialog.open && currentStage === 'crop' && (event.key === 'r' || event.key === 'R')) {
+    event.preventDefault();
+    el('rotateCrop').click();
+  } else if (!dialog.open && currentStage === 'review' && event.key === 'Enter') {
+    if (target && target.tagName === 'BUTTON') return;
+    if (!el('saveBtn').disabled) {
+      event.preventDefault();
+      el('saveBtn').click();
+    }
+  }
+});
+
+// Desktop Ctrl+V / Cmd+V clipboard image paste support
+document.addEventListener('paste', event => {
+  if (dialog.open) return;
+  const items = event.clipboardData?.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) {
+        event.preventDefault();
+        loadImageFile(file);
+        return;
+      }
+    }
   }
 });
 translate();
 
-// Unified non-shifting Toast (1.8s auto fade-out) for both main stages and top-layer dialog
+// Unified non-shifting Toast (1.8s auto fade-out; supports top-layer popover and optional Undo action)
 let toastTimer = 0;
 let toastHideTimer = 0;
 let activeToastNode = null;
+function closeToastNode(node) {
+  node.classList.remove('show', 'toast-interactive');
+  try { if (node.matches(':popover-open')) node.hidePopover(); } catch {}
+  node.hidden = true;
+}
 function hideToast() {
   clearTimeout(toastTimer);
   clearTimeout(toastHideTimer);
@@ -214,30 +302,50 @@ function hideToast() {
     activeToastNode.classList.remove('show');
     const node = activeToastNode;
     activeToastNode = null;
-    toastHideTimer = setTimeout(() => { node.hidden = true; }, 200);
+    toastHideTimer = setTimeout(() => closeToastNode(node), 200);
   }
 }
-function showToast(text, { sticky = false, inDialog = false } = {}) {
+function showToast(text, { sticky = false, inDialog = false, actionLabel = '', onAction = null, duration = 1800 } = {}) {
   const target = el(inDialog && dialog.open ? 'dialogToast' : 'appToast');
   if (!target) return;
   clearTimeout(toastTimer);
   clearTimeout(toastHideTimer);
   if (activeToastNode && activeToastNode !== target) {
-    activeToastNode.classList.remove('show');
-    activeToastNode.hidden = true;
+    closeToastNode(activeToastNode);
   }
   activeToastNode = target;
-  target.textContent = text;
+  target.textContent = '';
+  target.classList.toggle('toast-interactive', Boolean(actionLabel && onAction));
+  if (actionLabel && onAction) {
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = text;
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'toast-action';
+    actionBtn.textContent = actionLabel;
+    actionBtn.onclick = () => {
+      hideToast();
+      onAction();
+    };
+    target.append(labelSpan, actionBtn);
+  } else {
+    target.textContent = text;
+  }
   target.hidden = false;
+  try {
+    if (target.hasAttribute('popover') && !target.matches(':popover-open')) {
+      target.showPopover();
+    }
+  } catch {}
   requestAnimationFrame(() => target.classList.add('show'));
   if (!sticky) {
     toastTimer = setTimeout(() => {
       target.classList.remove('show');
       toastHideTimer = setTimeout(() => {
         if (activeToastNode === target) activeToastNode = null;
-        target.hidden = true;
+        closeToastNode(target);
       }, 200);
-    }, 1800);
+    }, duration);
   }
 }
 
@@ -334,11 +442,13 @@ function setStage(stage) {
   document.querySelector('.stage-review').hidden = stage !== 'review';
 
   if (stage === 'camera') {
+    resetReviewZoom();
     startCamera();
   } else {
     stopCamera();
   }
   if (stage === 'crop') {
+    resetReviewZoom();
     requestAnimationFrame(() => drawCropCanvas());
   }
 }
@@ -488,7 +598,40 @@ function loadImageFile(file) {
   img.setAttribute('src', url);
 }
 
+function animateQuadTo(targetQuad, tokenCanvas) {
+  cancelAiQuadAnimation();
+  const startQuad = cloneQuad(quad);
+  const startTime = performance.now();
+  const duration = 180;
+  const step = now => {
+    if (srcCanvas !== tokenCanvas || currentStage !== 'crop' || activeHandle || userInteractedCrop) {
+      aiQuadAnimRaf = 0;
+      return;
+    }
+    const p = Math.min(1, (now - startTime) / duration);
+    const e = 1 - Math.pow(1 - p, 3);
+    const lerp = (a, b) => ({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e });
+    quad = {
+      tl: lerp(startQuad.tl, targetQuad.tl),
+      tr: lerp(startQuad.tr, targetQuad.tr),
+      br: lerp(startQuad.br, targetQuad.br),
+      bl: lerp(startQuad.bl, targetQuad.bl)
+    };
+    curveMids = DocImaging.defaultCurveMidpoints(quad);
+    drawCropCanvas();
+    if (p < 1) {
+      aiQuadAnimRaf = requestAnimationFrame(step);
+    } else {
+      aiQuadAnimRaf = 0;
+    }
+  };
+  aiQuadAnimRaf = requestAnimationFrame(step);
+}
+
 async function acceptSourceCanvas(canvas) {
+  cancelAiQuadAnimation();
+  lastRetakeBackup = null;
+  hideToast();
   srcCanvas = canvas;
   const ctx = srcCanvas.getContext('2d', { willReadFrequently: true });
   const imgData = ctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
@@ -496,6 +639,9 @@ async function acceptSourceCanvas(canvas) {
   // Instant pure-JS fallback quad first so Stage 2 appears with zero lag.
   quad = DocImaging.detectDocumentCorners(srcCanvas.width, srcCanvas.height, imgData.data);
   curveMode = false;
+  curveCustomized = false;
+  userInteractedCrop = false;
+  cropEnteredAt = performance.now();
   curveMids = DocImaging.defaultCurveMidpoints(quad);
   el('curveToggle').setAttribute('aria-pressed', 'false');
 
@@ -506,14 +652,13 @@ async function acceptSourceCanvas(canvas) {
 
   setStage('crop');
 
-  // Refine with on-device DocAligner AI model (if available and user hasn't started dragging).
+  // Refine with on-device DocAligner AI model only if user hasn't interacted and within a non-startling window.
   if (typeof DocAIDetector !== 'undefined') {
     const tokenCanvas = canvas;
     const aiQuad = await DocAIDetector.detect(tokenCanvas);
-    if (aiQuad && srcCanvas === tokenCanvas && currentStage === 'crop' && !activeHandle) {
-      quad = aiQuad;
-      curveMids = DocImaging.defaultCurveMidpoints(quad);
-      drawCropCanvas();
+    const elapsed = performance.now() - cropEnteredAt;
+    if (aiQuad && srcCanvas === tokenCanvas && currentStage === 'crop' && !activeHandle && !userInteractedCrop && elapsed <= 1200) {
+      animateQuadTo(aiQuad, tokenCanvas);
     }
   }
 }
@@ -671,12 +816,20 @@ function drawLoupe(normPt, canvasPt) {
     srcX - patchSize / 2, srcY - patchSize / 2, patchSize, patchSize,
     0, 0, lw, lh
   );
-  // Subtle crosshair
-  lctx.strokeStyle = 'rgba(245, 243, 238, 0.85)';
+  // Dual-tone high-contrast crosshair (dark outer stroke + paper-white inner stroke) so it stays crisp on white paper.
+  const drawCrosshairPath = () => {
+    lctx.beginPath();
+    lctx.moveTo(lw / 2 - 14, lh / 2); lctx.lineTo(lw / 2 + 14, lh / 2);
+    lctx.moveTo(lw / 2, lh / 2 - 14); lctx.lineTo(lw / 2, lh / 2 + 14);
+  };
+  lctx.lineCap = 'round';
+  lctx.strokeStyle = 'rgba(20, 19, 17, 0.78)';
+  lctx.lineWidth = 3.5;
+  drawCrosshairPath();
+  lctx.stroke();
+  lctx.strokeStyle = '#f5f3ee';
   lctx.lineWidth = 1.5;
-  lctx.beginPath();
-  lctx.moveTo(lw / 2 - 14, lh / 2); lctx.lineTo(lw / 2 + 14, lh / 2);
-  lctx.moveTo(lw / 2, lh / 2 - 14); lctx.lineTo(lw / 2, lh / 2 + 14);
+  drawCrosshairPath();
   lctx.stroke();
 }
 
@@ -719,6 +872,8 @@ function moveCornerWithCurves(key, nextNorm) {
 }
 
 cropCanvas.addEventListener('pointerdown', e => {
+  userInteractedCrop = true;
+  cancelAiQuadAnimation();
   const rect = cropCanvas.getBoundingClientRect();
   const cx = e.clientX - rect.left;
   const cy = e.clientY - rect.top;
@@ -739,16 +894,14 @@ cropCanvas.addEventListener('pointermove', e => {
   const next = canvasToNorm(cx, cy);
   if (activeHandle.type === 'corner') {
     const backup = { ...quad[activeHandle.key] };
-    const midBackup = {
-      top: { ...curveMids.top }, right: { ...curveMids.right },
-      bottom: { ...curveMids.bottom }, left: { ...curveMids.left }
-    };
+    const midBackup = cloneCurveMids(curveMids);
     moveCornerWithCurves(activeHandle.key, next);
     if (!DocImaging.isConvexQuad(quad) || DocImaging.quadArea(quad) < 0.02) {
       quad[activeHandle.key] = backup;
       curveMids = midBackup;
     }
   } else {
+    curveCustomized = true;
     curveMids[activeHandle.key] = next;
   }
   const pt = activeHandle.type === 'corner' ? quad[activeHandle.key] : curveMids[activeHandle.key];
@@ -766,8 +919,10 @@ cropCanvas.addEventListener('pointerup', endHandleDrag);
 cropCanvas.addEventListener('pointercancel', endHandleDrag);
 
 el('curveToggle').onclick = () => {
+  userInteractedCrop = true;
+  cancelAiQuadAnimation();
   curveMode = !curveMode;
-  if (curveMode) {
+  if (curveMode && !curveCustomized) {
     curveMids = DocImaging.defaultCurveMidpoints(quad);
   }
   el('curveToggle').setAttribute('aria-pressed', String(curveMode));
@@ -776,6 +931,8 @@ el('curveToggle').onclick = () => {
 
 el('rotateCrop').onclick = () => {
   if (!srcCanvas) return;
+  userInteractedCrop = true;
+  cancelAiQuadAnimation();
   const rotated = document.createElement('canvas');
   rotated.width = srcCanvas.height;
   rotated.height = srcCanvas.width;
@@ -802,21 +959,70 @@ el('rotateCrop').onclick = () => {
   drawCropCanvas();
 };
 
-el('retakeFromCrop').onclick = () => {
+function retakeWithUndo() {
+  cancelAiQuadAnimation();
+  const t = messages[currentLang()] || messages.en;
+  if (srcCanvas) {
+    lastRetakeBackup = {
+      stage: currentStage,
+      srcCanvas,
+      quad: cloneQuad(quad),
+      curveMode,
+      curveCustomized,
+      curveMids: cloneCurveMids(curveMids),
+      currentBrightness,
+      warpedWidth,
+      warpedHeight,
+      warpedBaseRgba,
+      warpedBgCache
+    };
+  }
   srcCanvas = null;
   warpedBaseRgba = null;
   warpedBgCache = null;
   setStage('camera');
-};
+  if (lastRetakeBackup) {
+    showToast(t.discardedNotice || 'Capture discarded', {
+      duration: 3500,
+      actionLabel: t.undo || 'Undo',
+      onAction: () => {
+        if (!lastRetakeBackup) return;
+        const b = lastRetakeBackup;
+        lastRetakeBackup = null;
+        srcCanvas = b.srcCanvas;
+        quad = b.quad;
+        curveMode = b.curveMode;
+        curveCustomized = b.curveCustomized;
+        curveMids = b.curveMids;
+        userInteractedCrop = true;
+        currentBrightness = b.currentBrightness;
+        warpedWidth = b.warpedWidth;
+        warpedHeight = b.warpedHeight;
+        warpedBaseRgba = b.warpedBaseRgba;
+        warpedBgCache = b.warpedBgCache;
+        el('curveToggle').setAttribute('aria-pressed', String(curveMode));
+        el('brightness').value = String(currentBrightness);
+        el('brightnessReset').textContent = (currentBrightness > 0 ? '+' : '') + currentBrightness;
+        syncModeButtons();
+        setStage(b.stage);
+        if (b.stage === 'review' && warpedBaseRgba) renderReview();
+      }
+    });
+  }
+}
+
+el('retakeFromCrop').onclick = retakeWithUndo;
 
 el('confirmCrop').onclick = () => {
   if (!srcCanvas) return;
+  userInteractedCrop = true;
+  cancelAiQuadAnimation();
   const t = messages[currentLang()] || messages.en;
   syncModeButtons();
   setStage('review');
   const saveBtn = el('saveBtn');
   saveBtn.disabled = true;
-  showToast(t.checking || '…', { sticky: true });
+  showToast(t.flattening || '…', { sticky: true });
 
   // Paint Stage 3 first so #reviewCanvas is visible and laid out on iOS Safari before drawing.
   requestAnimationFrame(() => {
@@ -825,7 +1031,7 @@ el('confirmCrop').onclick = () => {
         const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
         const srcData = sctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
         const size = DocImaging.estimateOutputSize(
-          srcCanvas.width, srcCanvas.height, quad, curveMode ? curveMids : null, 1500
+          srcCanvas.width, srcCanvas.height, quad, curveMode ? curveMids : null, 2200
         );
         warpedWidth = size.width;
         warpedHeight = size.height;
@@ -897,14 +1103,39 @@ el('brightnessReset').onclick = () => {
   renderReview();
 };
 
+// Stage 3 double-click / double-tap 1:1 inspection zoom
+let lastReviewTapAt = 0;
+function toggleReviewZoom(clientX, clientY) {
+  if (!warpedBaseRgba) return;
+  if (reviewZoomed) {
+    resetReviewZoom();
+    return;
+  }
+  const rect = reviewCanvas.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    const ox = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    const oy = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
+    reviewCanvas.style.transformOrigin = `${ox.toFixed(1)}% ${oy.toFixed(1)}%`;
+  }
+  reviewZoomed = true;
+  reviewCanvas.classList.add('zoomed');
+}
+reviewCanvas.addEventListener('dblclick', e => toggleReviewZoom(e.clientX, e.clientY));
+reviewCanvas.addEventListener('touchend', e => {
+  if (e.changedTouches.length !== 1) return;
+  const now = performance.now();
+  if (now - lastReviewTapAt < 320) {
+    lastReviewTapAt = 0;
+    const touch = e.changedTouches[0];
+    toggleReviewZoom(touch.clientX, touch.clientY);
+  } else {
+    lastReviewTapAt = now;
+  }
+}, { passive: true });
+
 el('backToCrop').onclick = () => setStage('crop');
 
-el('retakeFromReview').onclick = () => {
-  srcCanvas = null;
-  warpedBaseRgba = null;
-  warpedBgCache = null;
-  setStage('camera');
-};
+el('retakeFromReview').onclick = retakeWithUndo;
 
 async function buildTaggedJpegBlob() {
   const rawBlob = await new Promise(resolve => reviewCanvas.toBlob(resolve, 'image/jpeg', 0.92));
@@ -961,9 +1192,17 @@ window.addEventListener('resize', () => {
   if (currentStage === 'crop') drawCropCanvas();
 });
 
-// Start in live camera stage & warm up on-device AI corner detector in the background.
+// Start in live camera stage; defer AI detector warmup until first user interaction to avoid immediate 16MB load.
 syncModeButtons();
 setStage('camera');
 if (typeof DocAIDetector !== 'undefined') {
-  setTimeout(() => DocAIDetector.warmup(), 300);
+  let aiWarmed = false;
+  const triggerWarmup = () => {
+    if (aiWarmed) return;
+    aiWarmed = true;
+    DocAIDetector.warmup();
+  };
+  for (const evt of ['pointerdown', 'keydown', 'dragenter', 'paste']) {
+    window.addEventListener(evt, triggerWarmup, { once: true, passive: true });
+  }
 }

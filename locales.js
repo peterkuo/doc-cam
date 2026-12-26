@@ -77,7 +77,10 @@ const messages = {
     "errorTitle": "Something went wrong.",
     "resetSettings": "Reset settings",
     "reloadApp": "Reload",
-    "imageLoadFailed": "Could not read this image. Please try another."
+    "imageLoadFailed": "Could not read this image. Please try another.",
+    "flattening": "Flattening…",
+    "discardedNotice": "Capture discarded",
+    "undo": "Undo"
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -155,7 +158,10 @@ const messages = {
     "errorTitle": "發生未預期的錯誤。",
     "resetSettings": "重設設定",
     "reloadApp": "重新載入",
-    "imageLoadFailed": "無法讀取這張圖片，請換一張再試。"
+    "imageLoadFailed": "無法讀取這張圖片，請換一張再試。",
+    "flattening": "壓平中…",
+    "discardedNotice": "已放棄拍攝",
+    "undo": "復原"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -233,7 +239,10 @@ const messages = {
     "errorTitle": "发生意外错误。",
     "resetSettings": "重置设置",
     "reloadApp": "重新加载",
-    "imageLoadFailed": "无法读取此图片，请换一张重试。"
+    "imageLoadFailed": "无法读取此图片，请换一张重试。",
+    "flattening": "展平中…",
+    "discardedNotice": "已放弃拍摄",
+    "undo": "撤销"
   },
   "ja": {
     "name": "日本語",
@@ -311,7 +320,10 @@ const messages = {
     "errorTitle": "予期しないエラーが発生しました。",
     "resetSettings": "設定をリセット",
     "reloadApp": "再読み込み",
-    "imageLoadFailed": "画像を読み込めませんでした。別の画像でお試しください。"
+    "imageLoadFailed": "画像を読み込めませんでした。別の画像でお試しください。",
+    "flattening": "補正中…",
+    "discardedNotice": "撮影を取り消しました",
+    "undo": "元に戻す"
   },
   "ko": {
     "name": "한국어",
@@ -389,7 +401,10 @@ const messages = {
     "errorTitle": "예상치 못한 오류가 발생했습니다.",
     "resetSettings": "설정 초기화",
     "reloadApp": "새로고침",
-    "imageLoadFailed": "이미지를 읽을 수 없습니다. 다른 이미지를 선택해 주세요."
+    "imageLoadFailed": "이미지를 읽을 수 없습니다. 다른 이미지를 선택해 주세요.",
+    "flattening": "평탄화 중…",
+    "discardedNotice": "촬영을 취소했습니다",
+    "undo": "실행 취소"
   },
   "es": {
     "name": "Español",
@@ -467,7 +482,10 @@ const messages = {
     "errorTitle": "Algo salió mal.",
     "resetSettings": "Restablecer ajustes",
     "reloadApp": "Recargar",
-    "imageLoadFailed": "No se pudo leer esta imagen. Prueba con otra."
+    "imageLoadFailed": "No se pudo leer esta imagen. Prueba con otra.",
+    "flattening": "Aplanando…",
+    "discardedNotice": "Captura descartada",
+    "undo": "Deshacer"
   },
   "pt": {
     "name": "Português",
@@ -545,7 +563,10 @@ const messages = {
     "errorTitle": "Algo deu errado.",
     "resetSettings": "Redefinir configurações",
     "reloadApp": "Recarregar",
-    "imageLoadFailed": "Não foi possível ler esta imagem. Tente outra."
+    "imageLoadFailed": "Não foi possível ler esta imagem. Tente outra.",
+    "flattening": "Achatando…",
+    "discardedNotice": "Captura descartada",
+    "undo": "Desfazer"
   },
   "fr": {
     "name": "Français",
@@ -623,7 +644,10 @@ const messages = {
     "errorTitle": "Une erreur est survenue.",
     "resetSettings": "Réinitialiser",
     "reloadApp": "Recharger",
-    "imageLoadFailed": "Impossible de lire cette image. Essayez-en une autre."
+    "imageLoadFailed": "Impossible de lire cette image. Essayez-en une autre.",
+    "flattening": "Aplanissement…",
+    "discardedNotice": "Capture annulée",
+    "undo": "Annuler"
   },
   "de": {
     "name": "Deutsch",
@@ -701,7 +725,10 @@ const messages = {
     "errorTitle": "Etwas ist schiefgelaufen.",
     "resetSettings": "Einstellungen zurücksetzen",
     "reloadApp": "Neu laden",
-    "imageLoadFailed": "Bild konnte nicht gelesen werden. Bitte ein anderes versuchen."
+    "imageLoadFailed": "Bild konnte nicht gelesen werden. Bitte ein anderes versuchen.",
+    "flattening": "Wird geglättet…",
+    "discardedNotice": "Aufnahme verworfen",
+    "undo": "Rückgängig"
   },
   "it": {
     "name": "Italiano",
@@ -779,7 +806,10 @@ const messages = {
     "errorTitle": "Si è verificato un errore.",
     "resetSettings": "Ripristina impostazioni",
     "reloadApp": "Ricarica",
-    "imageLoadFailed": "Impossibile leggere questa immagine. Riprova con un’altra."
+    "imageLoadFailed": "Impossibile leggere questa immagine. Riprova con un’altra.",
+    "flattening": "Appiattimento…",
+    "discardedNotice": "Acquisizione scartata",
+    "undo": "Annulla"
   },
   "ru": {
     "name": "Русский",
@@ -857,7 +887,10 @@ const messages = {
     "errorTitle": "Что-то пошло не так.",
     "resetSettings": "Сбросить настройки",
     "reloadApp": "Перезагрузить",
-    "imageLoadFailed": "Не удалось прочитать изображение. Попробуйте другое."
+    "imageLoadFailed": "Не удалось прочитать изображение. Попробуйте другое.",
+    "flattening": "Выравнивание…",
+    "discardedNotice": "Снимок отменён",
+    "undo": "Отменить"
   },
   "tr": {
     "name": "Türkçe",
@@ -935,7 +968,10 @@ const messages = {
     "errorTitle": "Bir sorun oluştu.",
     "resetSettings": "Ayarları sıfırla",
     "reloadApp": "Yeniden yükle",
-    "imageLoadFailed": "Bu görüntü okunamadı. Lütfen başka bir tane deneyin."
+    "imageLoadFailed": "Bu görüntü okunamadı. Lütfen başka bir tane deneyin.",
+    "flattening": "Düzleştiriliyor…",
+    "discardedNotice": "Çekim iptal edildi",
+    "undo": "Geri al"
   },
   "ar": {
     "name": "العربية",
@@ -1013,7 +1049,10 @@ const messages = {
     "errorTitle": "حدث خطأ غير متوقع.",
     "resetSettings": "إعادة ضبط الإعدادات",
     "reloadApp": "إعادة التحميل",
-    "imageLoadFailed": "تعذر قراءة هذه الصورة. يرجى تجربة صورة أخرى."
+    "imageLoadFailed": "تعذر قراءة هذه الصورة. يرجى تجربة صورة أخرى.",
+    "flattening": "جارٍ التسوية…",
+    "discardedNotice": "تم تجاهل اللقطة",
+    "undo": "تراجع"
   },
   "hi": {
     "name": "हिन्दी",
@@ -1091,7 +1130,10 @@ const messages = {
     "errorTitle": "कुछ गलत हो गया।",
     "resetSettings": "सेटिंग रीसेट करें",
     "reloadApp": "फिर से लोड करें",
-    "imageLoadFailed": "यह छवि पढ़ी नहीं जा सकी। कृपया दूसरी छवि आज़माएँ।"
+    "imageLoadFailed": "यह छवि पढ़ी नहीं जा सकी। कृपया दूसरी छवि आज़माएँ।",
+    "flattening": "सपाट किया जा रहा है…",
+    "discardedNotice": "कैप्चर रद्द किया गया",
+    "undo": "पूर्ववत करें"
   },
   "bn": {
     "name": "বাংলা",
@@ -1169,7 +1211,10 @@ const messages = {
     "errorTitle": "কিছু ভুল হয়েছে।",
     "resetSettings": "সেটিংস রিসেট করুন",
     "reloadApp": "আবার লোড করুন",
-    "imageLoadFailed": "এই ছবিটি পড়া যায়নি। অনুগ্রহ করে অন্য একটি চেষ্টা করুন।"
+    "imageLoadFailed": "এই ছবিটি পড়া যায়নি। অনুগ্রহ করে অন্য একটি চেষ্টা করুন।",
+    "flattening": "সমতল করা হচ্ছে…",
+    "discardedNotice": "ক্যাপচার বাতিল করা হয়েছে",
+    "undo": "পূর্বাবস্থায় ফেরান"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -1247,7 +1292,10 @@ const messages = {
     "errorTitle": "Terjadi kesalahan.",
     "resetSettings": "Reset pengaturan",
     "reloadApp": "Muat ulang",
-    "imageLoadFailed": "Gambar ini tidak dapat dibaca. Coba gambar lain."
+    "imageLoadFailed": "Gambar ini tidak dapat dibaca. Coba gambar lain.",
+    "flattening": "Meratakan…",
+    "discardedNotice": "Tangkapan dibatalkan",
+    "undo": "Urungkan"
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -1325,7 +1373,10 @@ const messages = {
     "errorTitle": "Đã xảy ra lỗi.",
     "resetSettings": "Đặt lại cài đặt",
     "reloadApp": "Tải lại",
-    "imageLoadFailed": "Không thể đọc ảnh này. Vui lòng thử ảnh khác."
+    "imageLoadFailed": "Không thể đọc ảnh này. Vui lòng thử ảnh khác.",
+    "flattening": "Đang làm phẳng…",
+    "discardedNotice": "Đã hủy ảnh chụp",
+    "undo": "Hoàn tác"
   },
   "th": {
     "name": "ไทย",
@@ -1403,7 +1454,10 @@ const messages = {
     "errorTitle": "เกิดข้อผิดพลาดที่ไม่คาดคิด",
     "resetSettings": "รีเซ็ตการตั้งค่า",
     "reloadApp": "โหลดใหม่",
-    "imageLoadFailed": "ไม่สามารถอ่านรูปภาพนี้ได้ โปรดลองรูปอื่น"
+    "imageLoadFailed": "ไม่สามารถอ่านรูปภาพนี้ได้ โปรดลองรูปอื่น",
+    "flattening": "กำลังปรับให้เรียบ…",
+    "discardedNotice": "ยกเลิกภาพถ่ายแล้ว",
+    "undo": "เลิกทำ"
   }
 };
 

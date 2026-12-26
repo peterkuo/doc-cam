@@ -41,9 +41,7 @@
     <section class="stage stage-camera" aria-label="Camera viewfinder">
       <div class="viewport-wrap" id="dropZone">
         <video id="viewfinder" playsinline autoplay muted></video>
-        <svg class="frame-guides" viewBox="0 0 100 133" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M12 18 L12 10 L20 10 M80 10 L88 10 L88 18 M88 115 L88 123 L80 123 M20 123 L12 123 L12 115" />
-        </svg>
+        <div class="frame-guides" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         <div class="shutter-flash" id="shutterFlash" aria-hidden="true"></div>
         <div class="camera-fallback" id="cameraFallback" hidden>
           <p id="cameraFallbackMsg" data-text="cameraFallback"></p>
@@ -118,7 +116,7 @@
     <input id="fileInput" type="file" accept="image/*" hidden>
   </main>
 
-  <div id="appToast" class="toast toast-app" role="status" aria-live="polite" hidden></div>
+  <div id="appToast" class="toast toast-app" popover="manual" role="status" aria-live="polite" hidden></div>
 
   <div id="errorBanner" class="error-banner" role="alert" aria-live="assertive" hidden>
     <p data-text="errorTitle">Something went wrong.</p>
