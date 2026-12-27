@@ -40,6 +40,7 @@
   :root { --top-gap: 6px; }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); }
 body {
   padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
@@ -841,7 +842,7 @@ SOFTWARE.</pre></details>
     <div id="dialogToast" class="toast toast-dialog" role="status" aria-live="polite" hidden></div>
   </dialog>
 <script>
-const RELEASE = 'v003';
+const RELEASE = 'v004';
 </script>
 <script>
 'use strict';

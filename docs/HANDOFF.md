@@ -71,3 +71,5 @@ node tools/preview.mjs
 ## 已知限制與下一步
 - 尚未取得 macOS 簽署環境產生 `tools/doc-cam.shortcut`，維持 3 步手動建立與 URL 複製。
 - 下一步：由協調者統一同步 `webApps` 公開清單版號至 `v002`，並在實機驗收上述待測項與 GitHub Actions CI 結果。
+
+- 2026-12-27 (v004): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
