@@ -80,7 +80,8 @@ const messages = {
     "imageLoadFailed": "Could not read this image. Please try another.",
     "flattening": "Flattening…",
     "discardedNotice": "Capture discarded",
-    "undo": "Undo"
+    "undo": "Undo",
+    "feedback": "Report issue / suggestion / wish"
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -161,7 +162,8 @@ const messages = {
     "imageLoadFailed": "無法讀取這張圖片，請換一張再試。",
     "flattening": "壓平中…",
     "discardedNotice": "已放棄拍攝",
-    "undo": "復原"
+    "undo": "復原",
+    "feedback": "回報問題／建議／敲碗"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -242,7 +244,8 @@ const messages = {
     "imageLoadFailed": "无法读取此图片，请换一张重试。",
     "flattening": "展平中…",
     "discardedNotice": "已放弃拍摄",
-    "undo": "撤销"
+    "undo": "撤销",
+    "feedback": "反馈问题／建议／许愿"
   },
   "ja": {
     "name": "日本語",
@@ -323,7 +326,8 @@ const messages = {
     "imageLoadFailed": "画像を読み込めませんでした。別の画像でお試しください。",
     "flattening": "補正中…",
     "discardedNotice": "撮影を取り消しました",
-    "undo": "元に戻す"
+    "undo": "元に戻す",
+    "feedback": "不具合報告・ご提案・リクエスト"
   },
   "ko": {
     "name": "한국어",
@@ -404,7 +408,8 @@ const messages = {
     "imageLoadFailed": "이미지를 읽을 수 없습니다. 다른 이미지를 선택해 주세요.",
     "flattening": "평탄화 중…",
     "discardedNotice": "촬영을 취소했습니다",
-    "undo": "실행 취소"
+    "undo": "실행 취소",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청"
   },
   "es": {
     "name": "Español",
@@ -485,7 +490,8 @@ const messages = {
     "imageLoadFailed": "No se pudo leer esta imagen. Prueba con otra.",
     "flattening": "Aplanando…",
     "discardedNotice": "Captura descartada",
-    "undo": "Deshacer"
+    "undo": "Deshacer",
+    "feedback": "Reportar problema / sugerencia / idea"
   },
   "pt": {
     "name": "Português",
@@ -566,7 +572,8 @@ const messages = {
     "imageLoadFailed": "Não foi possível ler esta imagem. Tente outra.",
     "flattening": "Achatando…",
     "discardedNotice": "Captura descartada",
-    "undo": "Desfazer"
+    "undo": "Desfazer",
+    "feedback": "Relatar problema / sugestão / ideia"
   },
   "fr": {
     "name": "Français",
@@ -647,7 +654,8 @@ const messages = {
     "imageLoadFailed": "Impossible de lire cette image. Essayez-en une autre.",
     "flattening": "Aplanissement…",
     "discardedNotice": "Capture annulée",
-    "undo": "Annuler"
+    "undo": "Annuler",
+    "feedback": "Signaler un bug / suggestion / idée"
   },
   "de": {
     "name": "Deutsch",
@@ -728,7 +736,8 @@ const messages = {
     "imageLoadFailed": "Bild konnte nicht gelesen werden. Bitte ein anderes versuchen.",
     "flattening": "Wird geglättet…",
     "discardedNotice": "Aufnahme verworfen",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "feedback": "Problem melden / Vorschlag / Wunsch"
   },
   "it": {
     "name": "Italiano",
@@ -809,7 +818,8 @@ const messages = {
     "imageLoadFailed": "Impossibile leggere questa immagine. Riprova con un’altra.",
     "flattening": "Appiattimento…",
     "discardedNotice": "Acquisizione scartata",
-    "undo": "Annulla"
+    "undo": "Annulla",
+    "feedback": "Segnala problema / suggerimento / idea"
   },
   "ru": {
     "name": "Русский",
@@ -890,7 +900,8 @@ const messages = {
     "imageLoadFailed": "Не удалось прочитать изображение. Попробуйте другое.",
     "flattening": "Выравнивание…",
     "discardedNotice": "Снимок отменён",
-    "undo": "Отменить"
+    "undo": "Отменить",
+    "feedback": "Сообщить о проблеме / идея / пожелание"
   },
   "tr": {
     "name": "Türkçe",
@@ -971,7 +982,8 @@ const messages = {
     "imageLoadFailed": "Bu görüntü okunamadı. Lütfen başka bir tane deneyin.",
     "flattening": "Düzleştiriliyor…",
     "discardedNotice": "Çekim iptal edildi",
-    "undo": "Geri al"
+    "undo": "Geri al",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği"
   },
   "ar": {
     "name": "العربية",
@@ -1052,7 +1064,8 @@ const messages = {
     "imageLoadFailed": "تعذر قراءة هذه الصورة. يرجى تجربة صورة أخرى.",
     "flattening": "جارٍ التسوية…",
     "discardedNotice": "تم تجاهل اللقطة",
-    "undo": "تراجع"
+    "undo": "تراجع",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية"
   },
   "hi": {
     "name": "हिन्दी",
@@ -1133,7 +1146,8 @@ const messages = {
     "imageLoadFailed": "यह छवि पढ़ी नहीं जा सकी। कृपया दूसरी छवि आज़माएँ।",
     "flattening": "सपाट किया जा रहा है…",
     "discardedNotice": "कैप्चर रद्द किया गया",
-    "undo": "पूर्ववत करें"
+    "undo": "पूर्ववत करें",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध"
   },
   "bn": {
     "name": "বাংলা",
@@ -1214,7 +1228,8 @@ const messages = {
     "imageLoadFailed": "এই ছবিটি পড়া যায়নি। অনুগ্রহ করে অন্য একটি চেষ্টা করুন।",
     "flattening": "সমতল করা হচ্ছে…",
     "discardedNotice": "ক্যাপচার বাতিল করা হয়েছে",
-    "undo": "পূর্বাবস্থায় ফেরান"
+    "undo": "পূর্বাবস্থায় ফেরান",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -1295,7 +1310,8 @@ const messages = {
     "imageLoadFailed": "Gambar ini tidak dapat dibaca. Coba gambar lain.",
     "flattening": "Meratakan…",
     "discardedNotice": "Tangkapan dibatalkan",
-    "undo": "Urungkan"
+    "undo": "Urungkan",
+    "feedback": "Laporkan masalah / saran / ide aplikasi"
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -1376,7 +1392,8 @@ const messages = {
     "imageLoadFailed": "Không thể đọc ảnh này. Vui lòng thử ảnh khác.",
     "flattening": "Đang làm phẳng…",
     "discardedNotice": "Đã hủy ảnh chụp",
-    "undo": "Hoàn tác"
+    "undo": "Hoàn tác",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng"
   },
   "th": {
     "name": "ไทย",
@@ -1457,7 +1474,8 @@ const messages = {
     "imageLoadFailed": "ไม่สามารถอ่านรูปภาพนี้ได้ โปรดลองรูปอื่น",
     "flattening": "กำลังปรับให้เรียบ…",
     "discardedNotice": "ยกเลิกภาพถ่ายแล้ว",
-    "undo": "เลิกทำ"
+    "undo": "เลิกทำ",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่"
   }
 };
 

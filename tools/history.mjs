@@ -26,7 +26,7 @@ function enableDownload() {
 }
 
 export function fixedHTML(html, version, license) {
-  const scrubbed = html.replace('href="https://peterkuo.github.io/webApps/"', '');
+  const scrubbed = html.replace('href="https://peterkuo.github.io/webApps/"', '').replace(/href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/[^"]*"/g, '');
   if (!/^v\d{3,}$/.test(version) || !html.includes("const RELEASE = '"+version+"';") ||
       !html.includes('<head>') || !html.includes('</body>') ||
       !license.trim() || !html.includes(license.trim().replaceAll('&','&amp;').replaceAll('<','&lt;')) ||
